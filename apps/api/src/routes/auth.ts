@@ -16,6 +16,7 @@ import {
   SESSION_TTL_MS,
 } from "../services/session";
 import { claimDemoBusiness } from "../services/demo-owner";
+import { resolveLoginTarget } from "../services/login-target";
 import {
   clearOAuthStateCookieHeader,
   createOAuthState,
@@ -161,7 +162,12 @@ export function authRoutes(app: FastifyInstance, store: AppointmentStore) {
       return reply.redirect(`${config.webUrl}/login?error=google`);
     }
 
-    const user = await store.upsertUserByGoogleSub({ googleSub: sub, email, name, avatarUrl });
+    const { user, created: accountCreated } = await store.upsertUserByGoogleSub({
+      googleSub: sub,
+      email,
+      name,
+      avatarUrl,
+    });
     // Fase 3: si este es el googleSub configurado como dueño de la demo
     // (DEMO_OWNER_GOOGLE_SUB), la barbería se le asigna aquí. Idempotente
     // y en cada login, así sobrevive a reinicios del store en memoria.
@@ -170,19 +176,21 @@ export function authRoutes(app: FastifyInstance, store: AppointmentStore) {
     }
     const { token } = await createSession(store, user.id, req.headers["user-agent"] ?? null);
     const maxAgeSeconds = Math.floor(SESSION_TTL_MS / 1000);
-    // Sin destino pedido: al dashboard si ya tiene negocios, o al
-    // onboarding si es nuevo (Fase 2: ahí crea su primer negocio).
-    // Lealtad v1: un cliente sin returnTo va a su tarjeta (/cliente),
-    // no al onboarding — ahí caería por error sin el mode.
-    let target = "/onboarding";
-    if (isSafeReturnTo(payload.returnTo) && payload.returnTo !== "") {
-      target = payload.returnTo;
-    } else if (payload.mode === "client") {
-      target = "/cliente";
-    } else {
-      const mine = await store.listBusinessesByOwner(user.id);
-      target = mine.length > 0 ? "/dashboard" : "/onboarding";
-    }
+    // Sin destino pedido: onboarding solo si la cuenta se acaba de
+    // crear en este login y no tiene negocio. Si ya existía, va al
+    // dashboard aunque no haya hecho onboarding; ahí se le pide crear
+    // su primer negocio. Lealtad v1: un cliente sin returnTo va a su
+    // tarjeta (/cliente), no al onboarding.
+    const businessCount =
+      payload.mode === "owner" && payload.returnTo === ""
+        ? (await store.listBusinessesByOwner(user.id)).length
+        : 0;
+    const target = resolveLoginTarget({
+      returnTo: payload.returnTo,
+      mode: payload.mode,
+      accountCreated,
+      businessCount,
+    });
     reply.header("Set-Cookie", [clearState, sessionCookieHeader(token, maxAgeSeconds)]);
     return reply.redirect(`${config.webUrl}${target}`);
   });

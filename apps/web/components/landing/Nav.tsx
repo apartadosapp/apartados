@@ -12,7 +12,7 @@ interface Me {
 
 /**
  * Barra superior: logo + acción de cuenta. Sin sesión, "Crear cuenta"
- * hacia el onboarding; con sesión, el nombre del usuario con ícono y
+ * hacia el inicio de sesión; con sesión, el nombre del usuario con ícono y
  * enlace a su dashboard (issue #48). Mientras se resuelve la sesión
  * (/auth/me, el mismo mecanismo del dashboard) se reserva el espacio
  * sin mostrar ninguna de las dos opciones, para que no parpadee el
@@ -57,7 +57,7 @@ export default function Nav() {
             </span>
           </a>
         ) : (
-          <a href="/onboarding" className={styles.crearCuenta}>
+          <a href="/login" className={styles.crearCuenta}>
             Crear cuenta
           </a>
         )}
