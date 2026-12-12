@@ -2,7 +2,7 @@ import CtaButton from "./CtaButton";
 import Ticket from "./Ticket";
 import styles from "./landing.module.css";
 
-/** Hero: titular, subtítulo, CTA al onboarding y el ticket de ejemplo. */
+/** Hero: titular, subtítulo, CTA al inicio de sesión y el ticket de ejemplo. */
 export default function Hero() {
   return (
     <section className={styles.hero}>
@@ -14,7 +14,7 @@ export default function Hero() {
             hora queda confirmada y bloqueada en tu calendario de Google, y se
             acabaron los plantones.
           </p>
-          <CtaButton href="/onboarding">Aparta mi agenda</CtaButton>
+          <CtaButton href="/login">Aparta mi agenda</CtaButton>
         </div>
         <div className={styles.heroVisual}>
           <Ticket />

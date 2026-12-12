@@ -1,7 +1,7 @@
 import CtaButton from "./CtaButton";
 import styles from "./landing.module.css";
 
-/** Banner final naranja con CTA al onboarding. */
+/** Banner final naranja con CTA al inicio de sesión. */
 export default function CtaBanner() {
   return (
     <section className={styles.ctaSection}>
@@ -12,7 +12,7 @@ export default function CtaBanner() {
             Deja de esperar a clientes que no llegan. Empieza a apartar tus
             horas desde hoy.
           </p>
-          <CtaButton href="/onboarding" variant="light">
+          <CtaButton href="/login" variant="light">
             Aparta mi agenda
           </CtaButton>
         </div>
