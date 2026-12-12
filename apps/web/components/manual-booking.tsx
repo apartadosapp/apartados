@@ -4,6 +4,8 @@
 // (/negocio/[slug]/cita, issue #49) como componente claro y localizable.
 // El QR NO se genera aquí: se genera cuando el cliente abre
 // /confirmar/[id] y toca pagar (el QR de Pey expira en 600 s).
+// Sin cuenta de pagos activa no se apartan citas (#46): se avisa aquí
+// y se enlaza a la cuenta de pagos en Gestionar negocio.
 // La web NUNCA toca Pey ni Google directo: solo llama a apps/api.
 "use client";
 
@@ -34,10 +36,12 @@ export default function ManualBooking({
   slug,
   businessId,
   businessName,
+  paymentAccountStatus,
 }: {
   slug: string;
   businessId: string;
   businessName: string;
+  paymentAccountStatus: "none" | "pending" | "active" | "error" | null;
 }) {
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
@@ -48,6 +52,7 @@ export default function ManualBooking({
   const [phoneCode, setPhoneCode] = useState(DEFAULT_PHONE_CODE);
   const [appointment, setAppointment] = useState<Appointment | null>(null);
   const [error, setError] = useState("");
+  const [paymentBlocked, setPaymentBlocked] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -59,8 +64,18 @@ export default function ManualBooking({
       .then((d) => {
         setService(d.service ?? null);
         setSlots(d.slots ?? []);
-        if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
-        else setError("");
+        // Sin cuenta activa no hay huecos (#46): el aviso de arriba lo
+        // explica, no se duplica como error genérico.
+        if (d.code === "payment_account_not_configured") {
+          setPaymentBlocked(true);
+          setError("");
+        } else if (d.error) {
+          setPaymentBlocked(false);
+          setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
+        } else {
+          setPaymentBlocked(false);
+          setError("");
+        }
       })
       .catch(() => setError("No se pudo contactar a la API (¿corre en :3001?)"));
   }, [date, slug]);
@@ -92,6 +107,7 @@ export default function ManualBooking({
     });
     const data = await res.json();
     if (!res.ok) {
+      if (data.code === "payment_account_not_configured") setPaymentBlocked(true);
       setError(apiErrorMessage(data, "No se pudo apartar la hora."));
       return;
     }
@@ -111,6 +127,17 @@ export default function ManualBooking({
     <>
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>Apartar cita para un cliente</h2>
+        {((paymentAccountStatus !== null && paymentAccountStatus !== "active") ||
+          paymentBlocked) && (
+          <p className={styles.notice}>
+            {paymentAccountStatus === "pending"
+              ? "Tu cuenta de pagos está en validación con Banxico: podrás apartar citas cuando quede activa."
+              : "Configura tu cuenta de pagos antes de apartar citas: sin una cuenta activa el anticipo no tiene a dónde caer."}{" "}
+            <a href={`/negocio/${slug}/ajustes#cuenta-pagos`}>
+              Ir a cuenta de pagos en Gestionar negocio
+            </a>
+          </p>
+        )}
         {service && (
           <p>
             {service.name} · {service.durationMin} min · anticipo ${service.depositAmount} MXN

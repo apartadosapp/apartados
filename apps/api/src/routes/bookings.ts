@@ -2,6 +2,8 @@
 // source=customer: autoservicio, hold 10 min. source=business: flujo
 // manual por WhatsApp (el negocio pone los datos del cliente), hold 60
 // min. En agenda privada solo el negocio puede crear citas (403 si no).
+// Sin cuenta de pagos activa en Pey no se genera ninguna cita, en
+// ninguna de las dos vías (403 payment_account_not_configured, #46).
 // El QR NO se genera aquí: se genera bajo demanda en POST /payments
 // cuando el cliente abre /confirmar/[id] y toca pagar, para que los
 // 600 s de expiración del QR de Pey no se gasten en WhatsApp.
@@ -12,6 +14,10 @@ import { createAppointmentSchema } from "@apartados/shared";
 import { GoogleAuthExpiredError } from "@apartados/google-calendar";
 import { createHold } from "../services/hold";
 import { googleCtxForBusiness } from "../services/google-auth";
+import {
+  hasActivePaymentAccount,
+  paymentAccountNotConfiguredError,
+} from "../services/payment-account";
 import { blockedEndAt, scheduleError, scheduleOf } from "../services/schedule";
 import { isOriginAllowed, requireAuth, resolveOptionalAuth } from "../middleware/auth";
 import type { AppointmentStore } from "../store";
@@ -54,6 +60,14 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
         error: "Agenda privada: solo el negocio puede apartar citas",
         visibility: "private",
       });
+    }
+    // Sin cuenta de pagos activa no hay cita, en ninguna vía (#46): el
+    // anticipo no tendría a dónde caer. Al dueño (cita manual) se le
+    // dice qué configurar; al cliente, que contacte al negocio.
+    if (!(await hasActivePaymentAccount(store, business.id, req.log))) {
+      return reply
+        .status(403)
+        .send(paymentAccountNotConfiguredError(source === "business"));
     }
     // Horario de servicio (issue #47): la hora debe caer en un periodo
     // del negocio y su tramo apartado debe caber antes del cierre.

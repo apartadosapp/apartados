@@ -262,8 +262,9 @@ function OnboardingContent() {
               </button>
             </div>
             <p>
-              Si la saltas, los anticipos se cobran con la cuenta de Apartados
-              hasta que conectes la tuya desde la página del negocio.
+              Si la saltas, podrás conectarla después desde Gestionar
+              negocio, pero no podrás recibir citas hasta que tu cuenta de
+              pagos quede activa.
             </p>
           </section>
         )}

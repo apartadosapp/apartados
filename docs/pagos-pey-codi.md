@@ -13,10 +13,14 @@ directo en la cuenta del negocio, sin pasar por Apartados. La única API key
 de Pey que existe es la de Apartados; lo que cambia por negocio es la
 cuenta destino del cobro, no la llave.
 
-Mientras un negocio no tiene cuenta bancaria activa, el QR se crea con la
-cuenta ligada a la API key (la de Apartados) y la respuesta de
-`POST /payments` lo marca con `bankAccountStatus: "pending"`, para que el
-dashboard avise. Con cuenta activa, marca `"active"`.
+Sin cuenta bancaria activa no hay citas (issue #46): `POST /bookings`
+rechaza la creación en ambas vías (reserva pública y cita manual del
+negocio) con **403 `payment_account_not_configured`**, y
+`GET /availability` responde el mismo 403 para que la página pública
+avise en vez de mostrar el formulario. El anticipo no tendría a dónde
+caer, así que la cita no existe. La respuesta de `POST /payments` sigue
+marcando `bankAccountStatus` (`"active"` con cuenta activa) para las
+citas que ya existían.
 
 ## 2. Cuenta bancaria del negocio
 
@@ -69,10 +73,13 @@ el negocio no lo necesita, el QR lo crea la API.
 
 `GET /businesses/:slug/bank-account` (mismo archivo, solo el dueño)
 devuelve el estado guardado. Si no es final (`PENDING`/`PROCESSING`), lo
-refresca en Pey al leer (`GET /bank-account/{id}`) y guarda el cambio.
-No hay webhooks de Pey para cuentas: el OpenAPI de Pey no los define y el
-estado solo se consulta cuando el dueño lo mira. Si Pey no responde al
-refrescar, se sirve el estado guardado, sin 500.
+refresca en Pey al leer (`GET /bank-account/{id}`) y guarda el cambio
+(`refreshBankAccount`, `apps/api/src/services/payment-account.ts`). El
+mismo refresco corre al verificar si el negocio puede recibir citas
+(`hasActivePaymentAccount`): una cuenta que Banxico ya activó no sigue
+bloqueando solo porque el dueño no ha abierto su página. No hay webhooks
+de Pey para cuentas: el OpenAPI de Pey no los define. Si Pey no responde
+al refrescar, se sirve el estado guardado, sin 500.
 
 Pey no publica un plazo oficial de validación con Banxico, así que la web
 dice "en validación con Banxico" sin número de días. Una guía comunitaria
@@ -80,8 +87,10 @@ de integración menciona ~5 días hábiles como referencia, no como regla.
 
 ### Dónde se registra en la web
 
-- Paso opcional y saltable de `/onboarding` ("Cuenta de pagos").
-- Sección "Cuenta de pagos" en `/negocio/[slug]`
+- Paso saltable de `/onboarding` ("Cuenta de pagos"): se puede conectar
+  después, pero sin cuenta activa el negocio no recibe citas.
+- Sección "Cuenta de pagos" en Gestionar negocio
+  (`/negocio/[slug]/ajustes`)
   (`apps/web/components/bank-account-section.tsx`).
 - Estado resumido en `/dashboard`, desde `GET /auth/me`
   (`paymentAccountStatus`: `"none"` sin conectar, `"pending"` en

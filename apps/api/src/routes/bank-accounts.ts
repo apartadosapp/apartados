@@ -9,9 +9,10 @@
 // CLABE completa NUNCA se guarda en Apartados ni se devuelve en ninguna
 // respuesta: solo alias, estado, titular y últimos 4 dígitos.
 import type { FastifyInstance } from "fastify";
-import { getBankAccount, PeyBankAccountError, registerBankAccount } from "@apartados/pey";
+import { PeyBankAccountError, registerBankAccount } from "@apartados/pey";
 import { registerBankAccountSchema } from "@apartados/shared";
 import { requireAuth, requireBusinessOwner } from "../middleware/auth";
+import { refreshBankAccount } from "../services/payment-account";
 import type {
   AppointmentStore,
   PeyBankAccountRecord,
@@ -29,10 +30,6 @@ export function bankAccountView(a: PeyBankAccountRecord) {
     errorMessage: a.errorMessage,
   };
 }
-
-// ACTIVE y ERROR son finales: ya no cambian. PENDING/PROCESSING se
-// refrescan en Pey al leer.
-const FINAL_STATUSES: PeyBankAccountStatus[] = ["ACTIVE", "ERROR"];
 
 export function bankAccountRoutes(app: FastifyInstance, store: AppointmentStore) {
   app.post(
@@ -84,25 +81,10 @@ export function bankAccountRoutes(app: FastifyInstance, store: AppointmentStore)
       const business = req.business!;
       const stored = await store.getBankAccount(business.id);
       if (!stored) return { bankAccount: null };
-      if (!FINAL_STATUSES.includes(stored.status)) {
-        try {
-          const fresh = await getBankAccount(stored.peyBankAccountId);
-          const status = (fresh.codiStatus ?? stored.status) as PeyBankAccountStatus;
-          const errorMessage = fresh.errorMessage ?? null;
-          if (status !== stored.status || errorMessage !== stored.errorMessage) {
-            const updated = await store.saveBankAccount({
-              ...stored,
-              status,
-              errorMessage,
-            });
-            return { bankAccount: bankAccountView(updated) };
-          }
-        } catch (err) {
-          // Pey no responde: se sirve el estado guardado, sin 500.
-          req.log.warn({ err }, "Pey bank-account status refresh failed, serving stored status");
-        }
-      }
-      return { bankAccount: bankAccountView(stored) };
+      // PENDING/PROCESSING se refrescan en Pey al leer; si Pey no
+      // responde se sirve el estado guardado, sin 500.
+      const account = await refreshBankAccount(store, stored, req.log);
+      return { bankAccount: bankAccountView(account) };
     },
   );
 }

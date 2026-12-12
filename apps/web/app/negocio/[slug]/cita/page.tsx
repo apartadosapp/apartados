@@ -17,18 +17,33 @@ interface Business {
   slug: string;
   name: string;
 }
+interface MeBusiness {
+  slug: string;
+  // Sin cuenta de pagos activa no se pueden apartar citas (#46).
+  paymentAccountStatus: "none" | "pending" | "active" | "error";
+}
 
 function ManualBookingPageContent() {
   const params = useParams();
   const router = useRouter();
   const slug = params.slug as string;
   const [business, setBusiness] = useState<Business | null>(null);
+  const [paymentAccountStatus, setPaymentAccountStatus] =
+    useState<MeBusiness["paymentAccountStatus"] | null>(null);
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     fetch(`${API}/auth/me`, { credentials: "include" }).then((r) => {
       if (r.status === 401)
         router.replace(`/login?next=${encodeURIComponent(`/negocio/${slug}/cita`)}`);
+      if (r.ok) {
+        r.json()
+          .then((d) => {
+            const mine = (d.businesses as MeBusiness[]).find((b) => b.slug === slug);
+            if (mine) setPaymentAccountStatus(mine.paymentAccountStatus);
+          })
+          .catch(() => undefined);
+      }
     });
   }, [slug, router]);
 
@@ -48,7 +63,12 @@ function ManualBookingPageContent() {
         <h1 className={styles.appTitle}>Generar cita — {business?.name ?? slug}</h1>
         {loadError && <p className={styles.error}>{loadError}</p>}
         {business && (
-          <ManualBooking slug={slug} businessId={business.id} businessName={business.name} />
+          <ManualBooking
+            slug={slug}
+            businessId={business.id}
+            businessName={business.name}
+            paymentAccountStatus={paymentAccountStatus}
+          />
         )}
       </div>
     </OwnerShell>
