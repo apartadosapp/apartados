@@ -128,7 +128,15 @@ Código en `packages/google-calendar/src/`:
 
 - Sin Google conectado, la única fuente de disponibilidad son las citas
   guardadas (respuesta con `google: "not-configured"`) y `googleEventId`
-  queda en `null`.
+  queda en `null`. Esas citas no se pierden: la sincronización base de
+  datos → Calendar (`apps/api/src/services/calendar-sync.ts`, issue #69)
+  crea sus eventos en cuanto se pueda — al conectar o reconectar
+  Calendar, al crear una cita nueva y al confirmarse un pago. Solo sube
+  citas futuras confirmadas o en hold vigente, es idempotente (una cita
+  con `googleEventId` no se vuelve a subir) y un fallo de Google deja la
+  cita pendiente para el siguiente disparador sin tumbar la conexión ni
+  la cita. Los borrados hechos a mano en Calendar no se reflejan en la
+  base.
 - **"Conectado ✓" solo significa que existe la fila `GoogleAccount`**:
   `GET /auth/me` devuelve `calendarConnected` como "hay access token y
   calendarId guardados" (`apps/api/src/routes/auth.ts`). No comprueba que
