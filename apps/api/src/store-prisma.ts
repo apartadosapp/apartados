@@ -544,17 +544,24 @@ export async function createPrismaStore(prisma: PrismaClient): Promise<Appointme
       return list.map(toAppointmentRecord);
     },
     upsertUserByGoogleSub: async (u) => {
-      const user = await prisma.user.upsert({
-        where: { googleSub: u.googleSub },
-        update: { email: u.email, name: u.name, avatarUrl: u.avatarUrl },
-        create: {
-          googleSub: u.googleSub,
-          email: u.email,
-          name: u.name,
-          avatarUrl: u.avatarUrl,
-        },
-      });
-      return toUserRecord(user);
+      try {
+        const user = await prisma.user.create({
+          data: {
+            googleSub: u.googleSub,
+            email: u.email,
+            name: u.name,
+            avatarUrl: u.avatarUrl,
+          },
+        });
+        return { user: toUserRecord(user), created: true };
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+        const user = await prisma.user.update({
+          where: { googleSub: u.googleSub },
+          data: { email: u.email, name: u.name, avatarUrl: u.avatarUrl },
+        });
+        return { user: toUserRecord(user), created: false };
+      }
     },
     getUserById: async (id) => {
       const u = await prisma.user.findUnique({ where: { id } });
