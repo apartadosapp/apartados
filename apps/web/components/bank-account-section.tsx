@@ -127,8 +127,8 @@ export default function BankAccountSection({ slug }: { slug: string }) {
         )}
         {(account.status === "PENDING" || account.status === "PROCESSING") && (
           <p>
-            Pey está validando la cuenta con Banxico. Mientras tanto, los
-            anticipos se cobran con la cuenta de Apartados.
+            Pey está validando la cuenta con Banxico. Podrás recibir citas
+            en cuanto quede activa; mientras tanto no se pueden apartar.
           </p>
         )}
         {account.status === "ERROR" && (
@@ -155,7 +155,8 @@ export default function BankAccountSection({ slug }: { slug: string }) {
       <p>
         Conecta la cuenta bancaria donde quieres recibir los anticipos. El
         dinero cae directo en tu cuenta por CoDi, sin pasar por Apartados.
-        Solo guardamos los últimos 4 dígitos de tu CLABE.
+        Solo guardamos los últimos 4 dígitos de tu CLABE. Sin una cuenta
+        de pagos activa no puedes recibir citas.
       </p>
       <p>
         <label className={styles.field}>

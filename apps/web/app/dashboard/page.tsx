@@ -118,16 +118,20 @@ function DashboardContent() {
               {active.paymentAccountStatus === "active" ? (
                 <span className={`${styles.chip} ${styles.chipOk}`}>Conectada ✓</span>
               ) : active.paymentAccountStatus === "pending" ? (
-                <span className={styles.chip}>En validación con Banxico</span>
+                <>
+                  <span className={styles.chip}>En validación con Banxico</span> — podrás
+                  recibir citas cuando la cuenta quede activa
+                </>
               ) : active.paymentAccountStatus === "error" ? (
                 <>
-                  <span className={`${styles.chip} ${styles.chipWarn}`}>No se pudo validar</span> —{" "}
-                  <a href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>revisar en ajustes del negocio</a>
+                  <span className={`${styles.chip} ${styles.chipWarn}`}>No se pudo validar</span> — sin
+                  cuenta de pagos activa no puedes recibir citas;{" "}
+                  <a href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>revisar en Gestionar negocio</a>
                 </>
               ) : (
                 <>
-                  <span className={styles.chip}>Sin conectar</span>: los anticipos se cobran con la cuenta de
-                  Apartados —{" "}
+                  <span className={`${styles.chip} ${styles.chipWarn}`}>Sin conectar</span> — sin
+                  cuenta de pagos activa no puedes recibir citas;{" "}
                   <a href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>conectar mi CLABE</a>
                 </>
               )}

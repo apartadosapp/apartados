@@ -63,6 +63,10 @@ export default function BookingPage() {
   const [appointment, setAppointment] = useState<Appointment | null>(null);
   const [qrPayload, setQrPayload] = useState<string | null>(null);
   const [error, setError] = useState("");
+  // Sin cuenta de pagos activa el negocio no puede recibir citas (#46):
+  // la disponibilidad responde 403 payment_account_not_configured y se
+  // muestra el aviso en vez del formulario.
+  const [paymentBlocked, setPaymentBlocked] = useState(false);
   const [status, setStatus] = useState("");
   // Mientras se genera el QR, la hora YA está apartada: se muestra el
   // hold y el "Generando QR…" en vez de dejar la UI colgada sin feedback.
@@ -123,6 +127,10 @@ export default function BookingPage() {
         setService(d.service ?? null);
         setSlots(d.slots ?? []);
         setGoogle(d.google ?? "");
+        if (d.code === "payment_account_not_configured") {
+          setPaymentBlocked(true);
+          return;
+        }
         if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
       })
       .catch(() => setError("No se pudo contactar a la API (¿corre en :3001?)"));
@@ -212,6 +220,8 @@ export default function BookingPage() {
     });
     const bData = await bRes.json();
     if (!bRes.ok) {
+      // La cuenta se desactivó entre cargar la página y confirmar.
+      if (bData.code === "payment_account_not_configured") setPaymentBlocked(true);
       setError(apiErrorMessage(bData, "No se pudo apartar la hora."));
       return;
     }
@@ -231,6 +241,23 @@ export default function BookingPage() {
             <p>
               Esta agenda es privada. Para apartar tu cita, contacta directamente al
               negocio por WhatsApp o teléfono y te mandarán tu link de confirmación y pago.
+            </p>
+          </div>
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (paymentBlocked && business) {
+    return (
+      <PageShell>
+        <div className={`${styles.app} ${styles.appNarrow}`}>
+          <div className={styles.card}>
+            <h1 className={styles.cardTitle}>Reserva — {business.name}</h1>
+            <p>
+              Este negocio aún no puede recibir citas en línea porque no ha
+              configurado su cuenta de pagos. Para apartar tu cita,
+              contacta directamente al negocio por WhatsApp o teléfono.
             </p>
           </div>
         </div>

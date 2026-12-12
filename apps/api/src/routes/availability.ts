@@ -11,11 +11,19 @@
 // ?actor=business YA NO autoriza por sí solo (Fase 2): antes cualquiera
 // podía pasarlo y saltarse la agenda privada; ahora lo decide la sesión
 // y el param se ignora.
+// Sin cuenta de pagos activa tampoco hay disponibilidad que mostrar
+// (403 payment_account_not_configured, #46): la página pública avisa en
+// vez de dejar llenar el formulario para fallar al confirmar, y al
+// dueño se le dice qué le falta configurar.
 import type { FastifyInstance } from "fastify";
 import { getFreeBusy, GoogleAuthExpiredError, overlaps } from "@apartados/google-calendar";
 import { resolveOptionalAuth } from "../middleware/auth";
 import { makeRefreshAccessToken } from "../services/google-auth";
 import { appointmentBlocksSlot } from "../services/hold";
+import {
+  hasActivePaymentAccount,
+  paymentAccountNotConfiguredError,
+} from "../services/payment-account";
 import { periodStarts, scheduleOf } from "../services/schedule";
 import type { AppointmentStore } from "../store";
 
@@ -40,6 +48,16 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
     const services = await store.listServices(business.id);
     if (services.length === 0) return reply.status(404).send({ error: "Sin servicios" });
     const service = services[0];
+
+    if (!(await hasActivePaymentAccount(store, business.id, req.log))) {
+      return reply.status(403).send({
+        ...paymentAccountNotConfiguredError(isOwner),
+        business: business.slug,
+        visibility: business.agendaVisibility,
+        service,
+        slots: [],
+      });
+    }
 
     // Inicios posibles según el horario configurado. Un hueco apartado
     // (hold vigente o confirmado) deja de ofrecerse como libre;
