@@ -4,8 +4,10 @@
 // Protegido: ownerId = usuario de la sesión. El slug debe ser único y con
 // formato ^[a-z0-9-]+$; la visibilidad es obligatoria, sin default
 // silencioso (decisión de Axel §10).
-// PATCH /businesses/:slug { name?, agendaVisibility? } — edita el nombre
-// y/o la visibilidad. Protegido (Fase 1): solo el dueño del negocio.
+// PATCH /businesses/:slug { name?, agendaVisibility?, openMinutes?,
+// closeMinutes?, slotMinutes? } — edita el nombre, la visibilidad y/o
+// el horario de servicio (issue #47). Protegido (Fase 1): solo el
+// dueño del negocio.
 // barberia-demo se reclama en el login de su dueño (Fase 3,
 // DEMO_OWNER_GOOGLE_SUB); hasta entonces su PATCH da 403 para todos.
 // DELETE /businesses/:slug — borra el negocio y sus dependientes
@@ -16,6 +18,7 @@ import { deleteEvent } from "@apartados/google-calendar";
 import { createBusinessSchema, updateBusinessSchema } from "@apartados/shared";
 import { requireAuth, requireBusinessOwner } from "../middleware/auth";
 import { googleCtxForBusiness } from "../services/google-auth";
+import { DEFAULT_SCHEDULE } from "../services/schedule";
 import type { AppointmentStore, BusinessRecord } from "../store";
 
 function publicBusiness(business: BusinessRecord) {
@@ -24,6 +27,12 @@ function publicBusiness(business: BusinessRecord) {
     slug: business.slug,
     name: business.name,
     agendaVisibility: business.agendaVisibility,
+    // Horario de servicio: es información pública (se refleja en los
+    // huecos de /b/[slug]) y la página del negocio lo usa para
+    // prellenar el formulario de configuración.
+    openMinutes: business.openMinutes,
+    closeMinutes: business.closeMinutes,
+    slotMinutes: business.slotMinutes,
   };
 }
 
@@ -47,6 +56,9 @@ export function businessRoutes(app: FastifyInstance, store: AppointmentStore) {
       slug,
       name,
       agendaVisibility,
+      // Horario por defecto (10:00–18:00, periodos de 60 min): el
+      // negocio lo ajusta después en /negocio/[slug].
+      ...DEFAULT_SCHEDULE,
       ownerId: req.user!.id,
       calendarId: null,
       googleAccessToken: null,
@@ -77,12 +89,35 @@ export function businessRoutes(app: FastifyInstance, store: AppointmentStore) {
       const updated = {
         ...business,
         // Solo se aplica lo que vino: el toggle manda solo
-        // agendaVisibility y la edición de nombre solo name.
+        // agendaVisibility, la edición de nombre solo name y el
+        // formulario de horario los tres campos de horario.
         ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
         ...(parsed.data.agendaVisibility !== undefined
           ? { agendaVisibility: parsed.data.agendaVisibility }
           : {}),
+        ...(parsed.data.openMinutes !== undefined
+          ? { openMinutes: parsed.data.openMinutes }
+          : {}),
+        ...(parsed.data.closeMinutes !== undefined
+          ? { closeMinutes: parsed.data.closeMinutes }
+          : {}),
+        ...(parsed.data.slotMinutes !== undefined
+          ? { slotMinutes: parsed.data.slotMinutes }
+          : {}),
       };
+      // Validación cruzada del horario ya mezclado con lo guardado: un
+      // PATCH parcial no puede dejar el cierre antes de la apertura ni
+      // un periodo más grande que todo el rango de servicio.
+      if (updated.closeMinutes <= updated.openMinutes) {
+        return reply
+          .status(400)
+          .send({ error: "La hora de cierre debe ser después de la de apertura" });
+      }
+      if (updated.slotMinutes > updated.closeMinutes - updated.openMinutes) {
+        return reply.status(400).send({
+          error: "El periodo no puede ser más grande que todo el horario de servicio",
+        });
+      }
       await store.saveBusiness(updated);
       return { business: publicBusiness(updated) };
     },

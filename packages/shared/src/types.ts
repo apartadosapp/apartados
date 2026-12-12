@@ -29,4 +29,9 @@ export interface Business {
   slug: string;
   name: string;
   agendaVisibility?: "public" | "private";
+  // Horario de servicio (issue #47): minutos desde medianoche hora de
+  // Ciudad de México y tamaño del periodo en minutos.
+  openMinutes?: number;
+  closeMinutes?: number;
+  slotMinutes?: number;
 }

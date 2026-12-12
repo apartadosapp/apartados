@@ -55,6 +55,16 @@ model Business {
   // Agenda pública (autoservicio en /b/[slug]) o privada (solo el
   // negocio aparta huecos y manda el link de confirmación/pago).
   agendaVisibility String @default("public")
+  // Horario de servicio (issue #47): rango único para todos los días,
+  // en minutos desde medianoche hora de Ciudad de México, y tamaño del
+  // periodo en que se ofrecen las citas. Los defaults reproducen el
+  // comportamiento histórico (10:00–18:00, periodos de 60 min): un
+  // negocio sin configurar no cambia. Las citas ocupan periodos
+  // continuos según su duración (40 min con periodos de 30 apartan
+  // dos periodos).
+  openMinutes  Int @default(600)
+  closeMinutes Int @default(1080)
+  slotMinutes  Int @default(60)
   // Dueño del negocio (1 dueño → N negocios). Requerido desde la Fase 3:
   // barberia-demo ya tiene dueño real (aaxelaltamirano@gmail.com, por
   // googleSub) y ningún negocio puede existir sin dueño. La migración

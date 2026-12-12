@@ -1,0 +1,393 @@
+/* Layout del dashboard (issue #49, ajuste tras probar el PR #60):
+   sidebar de altura completa con iconos y etiquetas y contenido con
+   aire, estructura tipo Brevo con la identidad crema/terroso y serif
+   de Apartados (tokens --apt-* de .landing en PageShell).
+   Desplegable en ambas plataformas: desktop colapsa a riel de iconos;
+   móvil la esconde fuera de pantalla y entra como drawer. */
+
+.shell {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-height: 100dvh;
+}
+
+/* ---------- Sidebar ---------- */
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  flex: 0 0 256px;
+  width: 256px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 30px 18px 28px;
+  background: color-mix(in srgb, var(--apt-surface) 42%, var(--apt-bg));
+  border-right: 1px solid var(--apt-border);
+  transition:
+    flex-basis 0.22s ease,
+    width 0.22s ease,
+    transform 0.25s ease;
+  z-index: 40;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* Sin padding a la derecha: el toggle va pegado al borde. */
+  padding: 0 0 0 12px;
+  min-height: 34px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.3;
+  color: var(--apt-text-main);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Marca del logo: header-logo.svg es marca + wordmark (982x188) y la
+   marca ocupa los primeros ~252px; el contenedor recorta el resto. */
+.brandMark {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 24px;
+  overflow: hidden;
+}
+
+.brandMark img {
+  display: block;
+  height: 24px;
+  width: auto;
+  max-width: none;
+}
+
+/* Toggle de colapso dentro de la sidebar, pegado a la derecha
+   (solo desktop; en móvil manda la hamburguesa del header + la X). */
+.toggleSidebar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--apt-border);
+  border-radius: 10px;
+  background: #fdfbf6;
+  color: var(--apt-text-main);
+  cursor: pointer;
+}
+
+.toggleSidebar:hover {
+  border-color: var(--apt-accent);
+}
+
+.closeDrawer {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--apt-border);
+  border-radius: 10px;
+  background: #fdfbf6;
+  color: var(--apt-text-main);
+  cursor: pointer;
+}
+
+/* Selector rápido de negocio, arriba de la navegación. */
+.switcherWrap {
+  padding: 0 4px;
+}
+
+.switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.switcherLabel {
+  padding: 0 10px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--apt-text-body);
+}
+
+.switcher select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--apt-border);
+  border-radius: 12px;
+  background: #fdfbf6;
+  color: var(--apt-text-main);
+  font-family: var(--font-body), Georgia, serif;
+  font-size: 16px;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.switcher select:focus {
+  outline: 2px solid var(--apt-accent);
+  outline-offset: 1px;
+}
+
+/* Inicial del negocio: solo en el riel de iconos (desktop colapsada). */
+.switcherAvatar {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--apt-border);
+  border-radius: 50%;
+  /* El fondo real sale del hash del slug (inline en owner-shell.tsx);
+     este es solo el respaldo sin slug. */
+  background: var(--apt-surface);
+  color: var(--apt-text-main);
+  /* Libre Caslon Text, la fuente del cuerpo, para que la inicial se
+     alinee mejor en el círculo. */
+  font-family: var(--font-body), Georgia, serif;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.switcherAvatar:hover {
+  border-color: var(--apt-accent);
+}
+
+.nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+/* Ajustes hasta abajo, separado de la navegación principal. */
+.navBottom {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--apt-border);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  color: var(--apt-text-body);
+  font-size: 17px;
+  line-height: 24px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.link:hover {
+  background: color-mix(in srgb, var(--apt-surface) 65%, var(--apt-bg));
+  color: var(--apt-text-main);
+}
+
+/* Sin listón lateral: el activo se distingue por un fondo más
+   notable, el acento mezclado sobre la superficie crema. */
+.linkActive {
+  background: color-mix(in srgb, var(--apt-accent) 24%, var(--apt-surface));
+  color: var(--apt-text-main);
+  font-weight: 600;
+}
+
+.linkActive:hover {
+  background: color-mix(in srgb, var(--apt-accent) 30%, var(--apt-surface));
+}
+
+.linkIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.linkLabel {
+  overflow: hidden;
+}
+
+/* Fondo oscurecido del drawer; solo existe en móvil. */
+.backdrop {
+  display: none;
+}
+
+/* ---------- Contenido ---------- */
+
+.mainColumn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.content {
+  flex: 1;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 52px 60px 88px;
+  box-sizing: border-box;
+}
+
+/* El .app de secondary.module.css ya trae max-width y padding propios;
+   dentro del shell el ancho lo manda la columna de contenido. */
+.content > div {
+  max-width: none;
+  padding: 0;
+  margin: 0;
+}
+
+/* ---------- Desktop colapsada: riel de solo iconos ---------- */
+
+@media (min-width: 901px) {
+  .sidebar.collapsed {
+    flex-basis: 80px;
+    width: 80px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .collapsed .brandRow {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+    min-height: 38px;
+  }
+
+  /* Al colapsar, el título se cambia por el logo: solo la marca, al
+     mismo tamaño que en la sidebar expandida y acorde a los iconos. */
+  .collapsed .brandText {
+    display: none;
+  }
+
+  .collapsed .brand {
+    transition: opacity 0.15s ease;
+  }
+
+  /* El botón de expandir desaparece en el riel: se revela al hover
+     sobre el logo (o al recibir foco por teclado) y lo reemplaza en
+     el mismo espacio. */
+  .collapsed .toggleSidebar {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 44px;
+    height: 38px;
+    margin-left: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+  }
+
+  /* El hover se escucha en la fila (que en el riel es solo el logo)
+     para que al aparecer el botón encima no se pierda el hover. */
+  .collapsed .brandRow:hover .toggleSidebar,
+  .collapsed .toggleSidebar:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .collapsed .brandRow:hover .brand,
+  .collapsed .brandRow:has(.toggleSidebar:focus-visible) .brand {
+    opacity: 0;
+  }
+
+  .collapsed .link {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .collapsed .linkLabel {
+    display: none;
+  }
+
+  .collapsed .switcher {
+    display: none;
+  }
+
+  .collapsed .switcherAvatar {
+    display: inline-flex;
+  }
+}
+
+/* ---------- Móvil: drawer fuera de pantalla ---------- */
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    height: auto;
+    flex: none;
+    width: min(288px, 84vw);
+    padding-top: 24px;
+    transform: translateX(-105%);
+    box-shadow: 24px 0 48px rgba(64, 46, 44, 0.22);
+    z-index: 60;
+  }
+
+  .sidebar.drawerOpen {
+    transform: translateX(0);
+  }
+
+  .closeDrawer {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
+  /* En móvil no hay toggle de colapso: hamburguesa en el header para
+     abrir y X dentro del drawer para cerrar. */
+  .toggleSidebar {
+    display: none;
+  }
+
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    padding: 0;
+    border: none;
+    background: rgba(64, 46, 44, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+    cursor: pointer;
+  }
+
+  .backdropVisible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .content {
+    padding: 32px 22px 64px;
+  }
+}

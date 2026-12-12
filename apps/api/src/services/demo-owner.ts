@@ -62,6 +62,10 @@ export async function claimDemoBusiness(
       slug: DEMO_BUSINESS_SLUG,
       name: "Barbería Demo",
       agendaVisibility: "public",
+      // Horario histórico de la demo: 10:00–18:00, periodos de 60 min.
+      openMinutes: 600,
+      closeMinutes: 1080,
+      slotMinutes: 60,
       ownerId: userId,
       calendarId: process.env.GOOGLE_TEST_CALENDAR_ID ?? null,
       googleAccessToken: process.env.GOOGLE_TEST_ACCESS_TOKEN ?? null,

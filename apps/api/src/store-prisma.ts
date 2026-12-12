@@ -77,6 +77,9 @@ function toBusinessRecord(b: BusinessWithGoogle): BusinessRecord {
     slug: b.slug,
     name: b.name,
     agendaVisibility: b.agendaVisibility as AgendaVisibility,
+    openMinutes: b.openMinutes,
+    closeMinutes: b.closeMinutes,
+    slotMinutes: b.slotMinutes,
     ownerId: b.ownerId,
     calendarId: b.googleAccount?.calendarId ?? null,
     googleAccessToken: b.googleAccount?.accessToken ?? null,
@@ -346,6 +349,9 @@ export async function createPrismaStore(prisma: PrismaClient): Promise<Appointme
           slug: b.slug,
           name: b.name,
           agendaVisibility: b.agendaVisibility,
+          openMinutes: b.openMinutes,
+          closeMinutes: b.closeMinutes,
+          slotMinutes: b.slotMinutes,
           // ownerId null nunca se guarda: en Prisma es NOT NULL desde
           // Fase 3 y ningún llamador limpia el dueño (el reclamo solo
           // lo asigna). Si llega null, se conserva el dueño actual.
@@ -403,6 +409,9 @@ export async function createPrismaStore(prisma: PrismaClient): Promise<Appointme
           slug: b.slug,
           name: b.name,
           agendaVisibility: b.agendaVisibility,
+          openMinutes: b.openMinutes,
+          closeMinutes: b.closeMinutes,
+          slotMinutes: b.slotMinutes,
           ownerId: b.ownerId,
         },
         include: BUSINESS_INCLUDE,

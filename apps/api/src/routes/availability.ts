@@ -1,8 +1,12 @@
 // GET /availability?slug=barberia-demo&date=2026-11-21
-// Huecos de 1 h entre 10:00 y 18:00 (hora de Ciudad de México), menos lo
-// ocupado según freeBusy. Sin Google conectado, se filtra por las citas
-// guardadas en base de datos (hold vigente o confirmada) y se devuelve
-// google: "not-configured" (no se inventa disponibilidad).
+// Periodos del horario de servicio del negocio (issue #47): inicios
+// cada slotMinutes desde la apertura, cuyo tramo apartado (duración
+// redondeada a periodos) cabe antes del cierre, menos lo ocupado por
+// citas guardadas (hold vigente o confirmada) y por freeBusy de
+// Google. Sin configurar, el horario es el histórico: periodos de
+// 1 h entre 10:00 y 18:00 (hora de Ciudad de México).
+// Sin Google conectado, la única fuente son las citas guardadas y se
+// devuelve google: "not-configured" (no se inventa disponibilidad).
 // Agenda privada: solo el dueño (sesión) ve los huecos. El query param
 // ?actor=business YA NO autoriza por sí solo (Fase 2): antes cualquiera
 // podía pasarlo y saltarse la agenda privada; ahora lo decide la sesión
@@ -20,6 +24,7 @@ import {
   hasActivePaymentAccount,
   paymentAccountNotConfiguredError,
 } from "../services/payment-account";
+import { periodStarts, scheduleOf } from "../services/schedule";
 import type { AppointmentStore } from "../store";
 
 export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore) {
@@ -54,31 +59,27 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
       });
     }
 
-    const slots: string[] = [];
-    for (let h = 10; h < 18; h++) {
-      slots.push(`${date}T${String(h).padStart(2, "0")}:00:00-06:00`);
-    }
+    // Inicios posibles según el horario configurado. Un hueco apartado
+    // (hold vigente o confirmado) deja de ofrecerse como libre;
+    // liberado, cancelado o vencido vuelve a ofrecerse
+    // (appointmentBlocksSlot decide). El traslape se revisa contra el
+    // tramo apartado completo del candidato (los periodos que cubre
+    // su duración), no solo contra su duración real.
+    const candidates = periodStarts(date, scheduleOf(business), service.durationMin);
+    const now = new Date();
+    const stored = await store.listAppointmentsByBusiness(business.id);
+    const freeByStored = candidates.filter(
+      (c) => !stored.some((a) => appointmentBlocksSlot(a, c.startAt, c.blockedEndAt, now)),
+    );
 
     if (!business.googleAccessToken || !business.calendarId) {
-      // Sin Google: la única fuente de disponibilidad son las citas
-      // guardadas. Un hueco apartado (hold vigente o confirmado) deja
-      // de ofrecerse como libre; liberado, cancelado o vencido vuelve
-      // a ofrecerse (appointmentBlocksSlot decide).
-      const now = new Date();
-      const stored = await store.listAppointmentsByBusiness(business.id);
-      const free = slots.filter((start) => {
-        const end = new Date(
-          new Date(start).getTime() + service.durationMin * 60_000,
-        ).toISOString();
-        return !stored.some((a) => appointmentBlocksSlot(a, start, end, now));
-      });
       return {
         business: business.slug,
         visibility: business.agendaVisibility,
         service,
         date,
         google: "not-configured",
-        slots: free,
+        slots: freeByStored.map((c) => c.startAt),
       };
     }
     let busy;
@@ -104,17 +105,18 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
       }
       throw err;
     }
-    const free = slots.filter((start) => {
-      const end = new Date(new Date(start).getTime() + service.durationMin * 60_000).toISOString();
-      return !overlaps(busy, start, end);
-    });
+    // Con Google se quitan además los periodos que traslapan eventos
+    // del calendario; las citas guardadas ya se quitaron arriba (cubre
+    // citas apartadas sin evento, p. ej. creadas con el calendario
+    // desconectado).
+    const free = freeByStored.filter((c) => !overlaps(busy, c.startAt, c.blockedEndAt));
     return {
       business: business.slug,
       visibility: business.agendaVisibility,
       service,
       date,
       google: "connected",
-      slots: free,
+      slots: free.map((c) => c.startAt),
     };
   });
 }

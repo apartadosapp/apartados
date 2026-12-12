@@ -22,7 +22,8 @@ En `/onboarding`, con tu cuenta de Google. Son 3 pasos:
    Privada: solo tú apartas horas y mandas el link por WhatsApp (ver §2).
 
 Hay un paso más: registrar tu cuenta de pagos (ver §5). Puedes saltarlo
-y hacerlo después desde `/negocio/[slug]`, pero sin una cuenta de pagos
+y hacerlo después desde Gestionar negocio
+(`/negocio/[slug]/ajustes`), pero sin una cuenta de pagos
 activa no puedes recibir citas.
 
 ## 2. Agenda pública o privada
@@ -97,6 +98,12 @@ Banxico" sin número de días.
 
 - **Editar el nombre** del negocio: en `/negocio/[slug]`, sección "Datos
   del negocio". El slug no se puede cambiar: rompería tus links.
+- **Horario de servicio**: en la misma página, sección "Horario de
+  servicio". Configuras apertura, cierre (el mismo rango todos los
+  días) y cada cuánto se ofrecen las citas (el periodo: cada 15, 30,
+  60 min…). Una cita aparta los periodos que cubre su duración: un
+  servicio de 40 min con periodos de 30 aparta dos periodos. Si no
+  configuras nada, tu horario es de 10:00 a 18:00 con citas cada hora.
 - **Eliminar el negocio**: en la zona de peligro de la misma página, en
   dos pasos (botón → "¿Seguro?" → se borra). Borra servicios, citas y
   pagos, la conexión de Google, la cuenta de pagos y la campaña de

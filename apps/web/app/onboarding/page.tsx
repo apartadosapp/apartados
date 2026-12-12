@@ -262,7 +262,7 @@ function OnboardingContent() {
               </button>
             </div>
             <p>
-              Si la saltas, podrás conectarla después desde la página del
+              Si la saltas, podrás conectarla después desde Gestionar
               negocio, pero no podrás recibir citas hasta que tu cuenta de
               pagos quede activa.
             </p>

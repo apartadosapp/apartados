@@ -1,13 +1,13 @@
-// Dashboard del dueño (auth Fase 2, diseño §6(b) y §10).
-// Layout persistente con selector rápido de negocio (OwnerNav, arriba) —
-// NO una lista de negocios; la gestión vive en el menú de ajustes.
+// Resumen del dueño (auth Fase 2; issue #49: dashboard por páginas con
+// sidebar — esta es la página de overview). Layout persistente con
+// selector rápido de negocio (OwnerNav, arriba) — NO una lista de
+// negocios; la gestión vive en Ajustes.
 // Sin sesión, a /login. Sin negocios, invita a crear el primero.
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import OwnerNav from "../../components/owner-nav";
-import PageShell from "../../components/landing/PageShell";
+import OwnerShell from "../../components/owner-shell";
 import styles from "../../components/landing/secondary.module.css";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
@@ -53,22 +53,20 @@ function DashboardContent() {
 
   if (loading) {
     return (
-      <PageShell showNav={false}>
-        <OwnerNav />
+      <OwnerShell>
         <div className={styles.app}>
           <p className={styles.appSubtitle}>Cargando…</p>
         </div>
-      </PageShell>
+      </OwnerShell>
     );
   }
   if (!me) {
     return (
-      <PageShell showNav={false}>
-        <OwnerNav />
+      <OwnerShell>
         <div className={styles.app}>
           <p className={styles.error}>No se pudo contactar a la API (¿corre en :3001?).</p>
         </div>
-      </PageShell>
+      </OwnerShell>
     );
   }
 
@@ -76,8 +74,7 @@ function DashboardContent() {
     me.businesses.find((b) => b.slug === slugParam) ?? me.businesses[0] ?? null;
 
   return (
-    <PageShell showNav={false}>
-      <OwnerNav currentSlug={active?.slug} />
+    <OwnerShell currentSlug={active?.slug}>
       <div className={styles.app}>
         <h1 className={styles.appTitle}>Hola, {me.user.name ?? me.user.email}</h1>
         {!active && (
@@ -129,22 +126,25 @@ function DashboardContent() {
                 <>
                   <span className={`${styles.chip} ${styles.chipWarn}`}>No se pudo validar</span> — sin
                   cuenta de pagos activa no puedes recibir citas;{" "}
-                  <a href={`/negocio/${active.slug}#cuenta-pagos`}>revisar en el negocio</a>
+                  <a href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>revisar en Gestionar negocio</a>
                 </>
               ) : (
                 <>
                   <span className={`${styles.chip} ${styles.chipWarn}`}>Sin conectar</span> — sin
                   cuenta de pagos activa no puedes recibir citas;{" "}
-                  <a href={`/negocio/${active.slug}#cuenta-pagos`}>conectar mi CLABE</a>
+                  <a href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>conectar mi CLABE</a>
                 </>
               )}
             </p>
             <div className={styles.btnRow}>
               <a
                 className={`${styles.btnLink} ${styles.btnLinkAccent}`}
-                href={`/negocio/${active.slug}`}
+                href={`/negocio/${active.slug}/cita`}
               >
-                Gestionar este negocio
+                Generar cita
+              </a>
+              <a className={styles.btnLink} href={`/negocio/${active.slug}/ajustes`}>
+                Gestionar negocio
               </a>
               {active.agendaVisibility === "public" && (
                 <a className={styles.btnLink} href={`/b/${active.slug}`}>
@@ -155,7 +155,7 @@ function DashboardContent() {
           </section>
         )}
       </div>
-    </PageShell>
+    </OwnerShell>
   );
 }
 

@@ -17,6 +17,14 @@ export interface BusinessRecord {
   slug: string;
   name: string;
   agendaVisibility: AgendaVisibility;
+  // Horario de servicio (issue #47): rango único para todos los días,
+  // en minutos desde medianoche hora de Ciudad de México, y tamaño del
+  // periodo en que se ofrecen las citas. Defaults históricos:
+  // 600 (10:00), 1080 (18:00), periodos de 60 min. La lógica de
+  // periodos vive en services/schedule.ts.
+  openMinutes: number;
+  closeMinutes: number;
+  slotMinutes: number;
   // Dueño del negocio (id interno de User). null = sin dueño todavía:
   // la barbería demo nace sin dueño en el seed de memoria y se reclama
   // en el primer login del googleSub configurado en DEMO_OWNER_GOOGLE_SUB
@@ -218,6 +226,10 @@ export function createMemoryStore(): AppointmentStore {
     slug: "barberia-demo",
     name: "Barbería Demo",
     agendaVisibility: "public",
+    // Horario histórico de la demo: 10:00–18:00, periodos de 60 min.
+    openMinutes: 600,
+    closeMinutes: 1080,
+    slotMinutes: 60,
     ownerId: null,
     calendarId: process.env.GOOGLE_TEST_CALENDAR_ID ?? null,
     googleAccessToken: process.env.GOOGLE_TEST_ACCESS_TOKEN ?? null,

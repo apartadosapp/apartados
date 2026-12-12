@@ -89,7 +89,8 @@ de integración menciona ~5 días hábiles como referencia, no como regla.
 
 - Paso saltable de `/onboarding` ("Cuenta de pagos"): se puede conectar
   después, pero sin cuenta activa el negocio no recibe citas.
-- Sección "Cuenta de pagos" en `/negocio/[slug]`
+- Sección "Cuenta de pagos" en Gestionar negocio
+  (`/negocio/[slug]/ajustes`)
   (`apps/web/components/bank-account-section.tsx`).
 - Estado resumido en `/dashboard`, desde `GET /auth/me`
   (`paymentAccountStatus`: `"none"` sin conectar, `"pending"` en

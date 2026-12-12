@@ -88,7 +88,7 @@ anticipo), así que `rewardType` no se pide en el body: siempre es ese. La
 campaña vive en `LoyaltyCampaign` (`packages/db/schema.prisma`, 1:1 con el
 negocio).
 
-La sección "Fidelidad" está en `/negocio/[slug]`
+La sección "Fidelidad" está en `/negocio/[slug]/ajustes`
 (`apps/web/components/loyalty-section.tsx`). La campaña demo sembrada en
 barberia-demo es **10% de descuento en el anticipo tras 3 visitas**
 (`$50 → $45`).

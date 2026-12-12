@@ -18,6 +18,7 @@ import {
   hasActivePaymentAccount,
   paymentAccountNotConfiguredError,
 } from "../services/payment-account";
+import { blockedEndAt, scheduleError, scheduleOf } from "../services/schedule";
 import { isOriginAllowed, requireAuth, resolveOptionalAuth } from "../middleware/auth";
 import type { AppointmentStore } from "../store";
 
@@ -68,6 +69,15 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
         .status(403)
         .send(paymentAccountNotConfiguredError(source === "business"));
     }
+    // Horario de servicio (issue #47): la hora debe caer en un periodo
+    // del negocio y su tramo apartado debe caber antes del cierre.
+    // Aplica a la reserva pública y a la cita manual: en ambas la cita
+    // ocupa periodos continuos según su duración.
+    const schedule = scheduleOf(business);
+    const fueraDeHorario = scheduleError(schedule, service.durationMin, startAt);
+    if (fueraDeHorario) {
+      return reply.status(400).send({ error: fueraDeHorario });
+    }
     const google = googleCtxForBusiness(store, business);
     try {
       const appointment = await createHold({
@@ -79,6 +89,8 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
         durationMin: service.durationMin,
         depositAmount: service.depositAmount,
         startAt,
+        // Tramo apartado: periodos que cubre la duración (issue #47).
+        blockedEndAt: blockedEndAt(schedule, service.durationMin, startAt),
         customerName,
         customerPhone,
         // Lealtad v1: si la reserva la hace el propio cliente logueado,

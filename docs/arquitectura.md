@@ -73,8 +73,11 @@ Aplicación Next.js (App Router). Rutas:
 | `/` | Landing pública |
 | `/b/[slug]` | Reserva pública de un negocio (elige hueco, confirma, paga el QR) |
 | `/confirmar/[appointmentId]` | Confirmación de una cita (link que se comparte por WhatsApp); ahí se reclama la cita a una cuenta |
-| `/dashboard` | Panel del dueño (con selector rápido de negocios) |
-| `/negocio/[slug]` | Gestión de un negocio: datos, visibilidad público/privado, cuenta de pagos, Fidelidad, citas manuales |
+| `/dashboard` | Resumen del dueño, con sidebar y selector rápido de negocios (issue #49) |
+| `/negocio/[slug]/cita` | Generar cita manual para un cliente |
+| `/negocio/[slug]/ajustes` | Gestionar negocio: datos, visibilidad público/privado, horario, cuenta de pagos, Fidelidad |
+| `/dashboard/ajustes` | Ajustes: cuenta y gestión de negocios |
+| `/negocio/[slug]` | Ruta vieja: redirige a `/cita` (o a `/ajustes` al volver de Google Calendar) |
 | `/onboarding` | Alta de negocio en 3 pasos (+ paso opcional de cuenta de pagos) |
 | `/cliente` | Tarjeta de lealtad del cliente: visitas, progreso, recompensas, historial |
 | `/login` | Entrar con Google |

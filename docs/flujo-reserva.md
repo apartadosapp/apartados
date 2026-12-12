@@ -42,10 +42,20 @@ hold de 10 min**. Los 4 pasos corresponden a los endpoints
 `GET /availability?slug=barberia-demo&date=2026-12-12`
 (`apps/api/src/routes/availability.ts`).
 
-- Los huecos se generan por hora de **10:00 a 18:00** para el primer servicio
-  del negocio (la demo tiene un solo servicio).
+- Los huecos son los **periodos del horario de servicio** del negocio
+  (issue #47): inicios cada `slotMinutes` desde la apertura
+  (`openMinutes`) cuyo tramo apartado cabe antes del cierre
+  (`closeMinutes`), para el primer servicio del negocio (la demo tiene
+  un solo servicio). Una cita aparta los periodos que cubre su
+  duración: 40 min con periodos de 30 aparta dos periodos, y los
+  traslapes se revisan contra ese tramo completo, no solo contra la
+  duración real. Sin configurar, el horario es el histórico: periodos
+  de 1 h de **10:00 a 18:00**. El negocio lo ajusta en
+  `/negocio/[slug]/ajustes`, sección "Horario de servicio" (rango único para
+  todos los días).
 - **Con Google conectado**: se consulta `freeBusy` del calendario del negocio
-  y se quitan los huecos ocupados. La respuesta trae `google: "connected"`.
+  y se quitan los huecos ocupados (las citas guardadas también se quitan,
+  cubre citas apartadas sin evento). La respuesta trae `google: "connected"`.
 - **Sin Google conectado**: la única fuente son las citas guardadas. Un hueco
   con una cita en `hold` vigente o `confirmed` deja de ofrecerse; una cita
   `released`, `cancelled` o vencida vuelve a ofrecerse
@@ -81,7 +91,7 @@ hold de 10 min**. Los 4 pasos corresponden a los endpoints
 
 | | Anónima (cliente) | Manual (negocio) |
 | --- | --- | --- |
-| Quién la crea | Cualquier visitante en `/b/[slug]` | El dueño en `/negocio/[slug]`, con sesión |
+| Quién la crea | Cualquier visitante en `/b/[slug]` | El dueño en `/negocio/[slug]/cita`, con sesión |
 | Hold | 10 min | 60 min |
 | Cliente | Solo nombre y teléfono sueltos | Solo nombre y teléfono sueltos |
 | Cuenta | Sin `customerUserId` | Sin `customerUserId` |

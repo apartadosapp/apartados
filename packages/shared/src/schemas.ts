@@ -68,19 +68,34 @@ export const createAppointmentSchema = z.object({
   source: z.enum(["customer", "business"]).optional().default("customer"),
 });
 
-// PATCH /businesses/:slug — editar negocio. Ambos campos opcionales,
-// pero al menos uno debe venir (el toggle actual manda solo
-// agendaVisibility y debe seguir funcionando). El slug NO se edita:
-// rompería los links existentes (/b/[slug], /negocio/[slug]).
+// PATCH /businesses/:slug — editar negocio. Todos los campos son
+// opcionales, pero al menos uno debe venir (el toggle de visibilidad
+// manda solo agendaVisibility y debe seguir funcionando). El slug NO
+// se edita: rompería los links existentes (/b/[slug], /negocio/[slug]).
+// Horario de servicio (issue #47): minutos desde medianoche hora de
+// Ciudad de México y tamaño del periodo. La validación cruzada
+// (cierre después de apertura, periodo que cabe en el rango) va en la
+// ruta, porque un PATCH parcial se valida contra los valores guardados.
 export const updateBusinessSchema = z
   .object({
     // Nombre: con trim; vacío tras trim = inválido.
     name: z.string().trim().min(1).max(100).optional(),
     agendaVisibility: z.enum(["public", "private"]).optional(),
+    openMinutes: z.number().int().min(0).max(1439).optional(),
+    closeMinutes: z.number().int().min(1).max(1440).optional(),
+    slotMinutes: z.number().int().min(5).max(240).optional(),
   })
-  .refine((d) => d.name !== undefined || d.agendaVisibility !== undefined, {
-    message: "Nada que actualizar",
-  });
+  .refine(
+    (d) =>
+      d.name !== undefined ||
+      d.agendaVisibility !== undefined ||
+      d.openMinutes !== undefined ||
+      d.closeMinutes !== undefined ||
+      d.slotMinutes !== undefined,
+    {
+      message: "Nada que actualizar",
+    },
+  );
 
 // Auth Fase 2 — crear negocio + primer servicio (POST /businesses).
 // agendaVisibility es OBLIGATORIA, sin default: al crear un negocio se
