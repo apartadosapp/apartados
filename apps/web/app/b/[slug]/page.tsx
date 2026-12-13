@@ -222,7 +222,27 @@ export default function BookingPage() {
     await requestQr(bData.appointment.id, testAmount);
   }
 
-  if (business?.agendaVisibility === "private") {
+  // Mientras no se sabe si la agenda es pública, no se muestra el
+  // formulario: si resultaba privada, parpadeaba un instante antes
+  // del aviso. Primero carga (o el error, si el negocio no cargó).
+  if (!business) {
+    return (
+      <PageShell>
+        <div className={`${styles.app} ${styles.appNarrow}`}>
+          <div className={styles.card}>
+            <h1 className={styles.cardTitle}>Reserva — {slug}</h1>
+            {error ? (
+              <p className={styles.error}>{error}</p>
+            ) : (
+              <p>Cargando…</p>
+            )}
+          </div>
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (business.agendaVisibility === "private") {
     return (
       <PageShell>
         <div className={`${styles.app} ${styles.appNarrow}`}>
