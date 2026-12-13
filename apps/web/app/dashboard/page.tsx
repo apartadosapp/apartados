@@ -7,7 +7,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import OwnerShell from "../../components/owner-shell";
+import Link from "next/link";
 import styles from "../../components/landing/secondary.module.css";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
@@ -53,20 +53,16 @@ function DashboardContent() {
 
   if (loading) {
     return (
-      <OwnerShell>
-        <div className={styles.app}>
-          <p className={styles.appSubtitle}>Cargando…</p>
-        </div>
-      </OwnerShell>
+      <div className={styles.app}>
+        <p className={styles.appSubtitle}>Cargando…</p>
+      </div>
     );
   }
   if (!me) {
     return (
-      <OwnerShell>
-        <div className={styles.app}>
-          <p className={styles.error}>No se pudo contactar a la API (¿corre en :3001?).</p>
-        </div>
-      </OwnerShell>
+      <div className={styles.app}>
+        <p className={styles.error}>No se pudo contactar a la API (¿corre en :3001?).</p>
+      </div>
     );
   }
 
@@ -74,7 +70,7 @@ function DashboardContent() {
     me.businesses.find((b) => b.slug === slugParam) ?? me.businesses[0] ?? null;
 
   return (
-    <OwnerShell currentSlug={active?.slug}>
+    <>
       <div className={styles.app}>
         <h1 className={styles.appTitle}>Hola, {me.user.name ?? me.user.email}</h1>
         {!active && (
@@ -82,9 +78,9 @@ function DashboardContent() {
             <h2 className={styles.cardTitle}>Aún no tienes negocios.</h2>
             <p>Crea tu primer negocio y comparte tu link de reservas.</p>
             <div className={styles.btnRow}>
-              <a className={`${styles.btnLink} ${styles.btnLinkAccent}`} href="/onboarding">
+              <Link className={`${styles.btnLink} ${styles.btnLinkAccent}`} href="/onboarding">
                 Crear mi primer negocio
-              </a>
+              </Link>
             </div>
           </section>
         )}
@@ -122,36 +118,36 @@ function DashboardContent() {
               ) : active.paymentAccountStatus === "error" ? (
                 <>
                   <span className={`${styles.chip} ${styles.chipWarn}`}>No se pudo validar</span> —{" "}
-                  <a href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>revisar en ajustes del negocio</a>
+                  <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>revisar en ajustes del negocio</Link>
                 </>
               ) : (
                 <>
                   <span className={styles.chip}>Sin conectar</span>: los anticipos se cobran con la cuenta de
                   Apartados —{" "}
-                  <a href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>conectar mi CLABE</a>
+                  <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>conectar mi CLABE</Link>
                 </>
               )}
             </p>
             <div className={styles.btnRow}>
-              <a
+              <Link
                 className={`${styles.btnLink} ${styles.btnLinkAccent}`}
                 href={`/negocio/${active.slug}/cita`}
               >
                 Generar cita
-              </a>
-              <a className={styles.btnLink} href={`/negocio/${active.slug}/ajustes`}>
+              </Link>
+              <Link className={styles.btnLink} href={`/negocio/${active.slug}/ajustes`}>
                 Gestionar negocio
-              </a>
+              </Link>
               {active.agendaVisibility === "public" && (
-                <a className={styles.btnLink} href={`/b/${active.slug}`}>
+                <Link className={styles.btnLink} href={`/b/${active.slug}`}>
                   Ver página pública
-                </a>
+                </Link>
               )}
             </div>
           </section>
         )}
       </div>
-    </OwnerShell>
+    </>
   );
 }
 
