@@ -6,7 +6,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import ManualBooking from "../../../../components/manual-booking";
-import OwnerShell from "../../../../components/owner-shell";
 import styles from "../../../../components/landing/secondary.module.css";
 import { apiErrorMessage } from "../../../../lib/api-error";
 
@@ -43,7 +42,7 @@ function ManualBookingPageContent() {
   }, [slug]);
 
   return (
-    <OwnerShell currentSlug={slug}>
+    <>
       <div className={styles.app}>
         <h1 className={styles.appTitle}>Generar cita — {business?.name ?? slug}</h1>
         {loadError && <p className={styles.error}>{loadError}</p>}
@@ -51,7 +50,7 @@ function ManualBookingPageContent() {
           <ManualBooking slug={slug} businessId={business.id} businessName={business.name} />
         )}
       </div>
-    </OwnerShell>
+    </>
   );
 }
 

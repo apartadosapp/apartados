@@ -5,7 +5,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import OwnerShell from "../../../components/owner-shell";
+import Link from "next/link";
 import styles from "../../../components/landing/secondary.module.css";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
@@ -50,7 +50,7 @@ function GeneralSettingsContent() {
   }
 
   return (
-    <OwnerShell>
+    <>
       <div className={styles.app}>
         <h1 className={styles.appTitle}>Ajustes</h1>
         {loading && <p className={styles.appSubtitle}>Cargando…</p>}
@@ -74,20 +74,20 @@ function GeneralSettingsContent() {
               {me.businesses.length === 0 && <p>Aún no tienes negocios.</p>}
               {me.businesses.map((b) => (
                 <p key={b.id} className={styles.kv}>
-                  {b.name} — <a href={`/negocio/${b.slug}/ajustes`}>gestionar negocio</a> ·{" "}
-                  <a href={`/negocio/${b.slug}/cita`}>generar cita</a>
+                  {b.name} — <Link href={`/negocio/${b.slug}/ajustes`}>gestionar negocio</Link> ·{" "}
+                  <Link href={`/negocio/${b.slug}/cita`}>generar cita</Link>
                 </p>
               ))}
               <div className={styles.btnRow}>
-                <a className={`${styles.btnLink} ${styles.btnLinkAccent}`} href="/onboarding">
+                <Link className={`${styles.btnLink} ${styles.btnLinkAccent}`} href="/onboarding">
                   Crear otro negocio
-                </a>
+                </Link>
               </div>
             </section>
           </>
         )}
       </div>
-    </OwnerShell>
+    </>
   );
 }
 

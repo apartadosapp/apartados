@@ -10,7 +10,6 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import BankAccountSection from "../../../../components/bank-account-section";
 import LoyaltySection from "../../../../components/loyalty-section";
-import OwnerShell from "../../../../components/owner-shell";
 import styles from "../../../../components/landing/secondary.module.css";
 import { apiErrorMessage } from "../../../../lib/api-error";
 
@@ -259,7 +258,7 @@ function BusinessSettingsContent() {
 
 
   return (
-    <OwnerShell currentSlug={slug}>
+    <>
       <div className={styles.app}>
         <h1 className={styles.appTitle}>Gestionar negocio — {business?.name ?? slug}</h1>
         {loadError && <p className={styles.error}>{loadError}</p>}
@@ -458,7 +457,7 @@ function BusinessSettingsContent() {
           </section>
         )}
       </div>
-    </OwnerShell>
+    </>
   );
 }
 
