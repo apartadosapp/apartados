@@ -179,7 +179,11 @@ export interface AppointmentStore {
   // no hay freeBusy que consultar).
   listAppointmentsByBusiness(businessId: string): Promise<AppointmentRecord[]>;
   // Auth Fase 1: upsert por googleSub (la identidad es el sub, no el email).
-  upsertUserByGoogleSub(u: Omit<UserRecord, "id" | "createdAt" | "updatedAt" | "phone">): Promise<UserRecord>;
+  // `created` distingue la cuenta recién creada en este login de una que
+  // ya existía: solo la primera pasa por onboarding (issue #51).
+  upsertUserByGoogleSub(
+    u: Omit<UserRecord, "id" | "createdAt" | "updatedAt" | "phone">,
+  ): Promise<{ user: UserRecord; created: boolean }>;
   getUserById(id: string): Promise<UserRecord | undefined>;
   // Lealtad v1: completar el perfil del cliente tras el primer login
   // (nombre y teléfono). El teléfono nunca se pisa en el upsert de Google.
@@ -323,11 +327,11 @@ export function createMemoryStore(): AppointmentStore {
         // pisa: lo pone el cliente tras el primer login (lealtad v1).
         const next = { ...existing, email: u.email, name: u.name, avatarUrl: u.avatarUrl, updatedAt: now };
         users.set(next.id, next);
-        return next;
+        return { user: next, created: false };
       }
       const rec: UserRecord = { ...u, phone: null, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
       users.set(rec.id, rec);
-      return rec;
+      return { user: rec, created: true };
     },
     getUserById: async (id) => users.get(id),
     updateUser: async (id, patch) => {

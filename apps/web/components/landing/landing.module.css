@@ -165,6 +165,39 @@
   line-height: 1.5;
 }
 
+/* Con sesión, la nav muestra el nombre del usuario con ícono hacia el
+   dashboard en vez de "Crear cuenta" (issue #48). */
+.navUser {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  color: var(--apt-text-main);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.navUserIcon {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  color: var(--apt-accent);
+}
+
+.navUserName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mientras se resuelve la sesión se reserva el alto de la acción sin
+   mostrarla, para que no parpadee el estado equivocado. */
+.navPlaceholder {
+  display: inline-block;
+  width: 96px;
+  height: 24px;
+}
+
 /* ---------- Hero ---------- */
 
 .hero {
@@ -816,6 +849,11 @@
 @media (max-width: 768px) {
   .nav {
     height: 68px;
+  }
+
+  .navUser {
+    max-width: 160px;
+    font-size: 15px;
   }
 
   .hero,

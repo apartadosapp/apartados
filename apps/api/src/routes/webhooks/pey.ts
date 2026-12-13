@@ -10,6 +10,7 @@ import { peyWebhookSchema } from "@apartados/shared";
 import { confirmAppointment } from "../../services/confirm";
 import { recordRedemptionForConfirmedAppointment } from "../../services/loyalty";
 import { googleCtxForBusiness } from "../../services/google-auth";
+import { syncPendingAppointmentsToCalendar } from "../../services/calendar-sync";
 import type { AppointmentStore } from "../../store";
 
 type RawBodyRequest = FastifyRequest & { rawBody?: string };
@@ -66,6 +67,17 @@ export function peyWebhookRoutes(app: FastifyInstance, store: AppointmentStore) 
       // registra la redemption y el progreso del cliente se reinicia.
       // Idempotente: si el webhook llega dos veces, no se duplica.
       await recordRedemptionForConfirmedAppointment(store, confirmed);
+      // Sincronización DB → Calendar (issue #69): si la cita se
+      // apartó sin Calendar conectado, su evento confirmado se crea
+      // ahora; de paso se ponen al día las demás pendientes. Best
+      // effort: el pago ya entró y la cita ya está confirmada.
+      if (google && business) {
+        try {
+          await syncPendingAppointmentsToCalendar({ store, google, business });
+        } catch (err) {
+          app.log.warn({ err }, "No se pudieron sincronizar las citas pendientes a Calendar");
+        }
+      }
     } catch (err) {
       // El pago YA entró: si el calendario no se pudo renovar, la cita
       // se confirma igual en base de datos (el evento queda en espera

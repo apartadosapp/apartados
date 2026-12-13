@@ -25,7 +25,8 @@ import {
 } from "../services/oauth-state";
 import { parseCookies } from "../services/session";
 import { encryptRefreshToken } from "../services/token-crypto";
-import { googleOAuthConfig } from "../services/google-auth";
+import { googleCtxForBusiness, googleOAuthConfig } from "../services/google-auth";
+import { syncPendingAppointmentsToCalendar } from "../services/calendar-sync";
 
 function oauthConfig() {
   return {
@@ -122,12 +123,35 @@ export function googleRoutes(app: FastifyInstance, store: AppointmentStore) {
       req.log.error("GOOGLE_TOKEN_ENCRYPTION_KEY no configurado; no se guarda el refresh_token");
       return finishCalendarCallback(reply, config.webUrl, clearState, payload.redirect, "error", business.slug);
     }
-    await store.saveBusiness({
+    const connected = {
       ...business,
       calendarId: process.env.GOOGLE_TEST_CALENDAR_ID ?? "primary",
       googleAccessToken: tokens.access_token,
       googleRefreshToken: encryptedRefresh,
-    });
+    };
+    await store.saveBusiness(connected);
+    // Sincronización DB → Calendar (issue #69): las citas apartadas
+    // mientras no había Calendar conectado aparecen ahora en la
+    // agenda. Best effort: si algo falla, la conexión ya quedó
+    // guardada y las citas se sincronizan en el siguiente disparador
+    // (una cita nueva o una reconexión); nunca se tumba el callback.
+    const google = googleCtxForBusiness(store, connected);
+    if (google) {
+      try {
+        const result = await syncPendingAppointmentsToCalendar({
+          store,
+          google,
+          business: connected,
+        });
+        if (result.synced > 0 || result.pending > 0) {
+          req.log.info(
+            `Sincronización Calendar ${business.slug}: ${result.synced} citas subidas, ${result.pending} pendientes`,
+          );
+        }
+      } catch (err) {
+        req.log.warn({ err }, "No se pudieron sincronizar las citas pendientes a Calendar");
+      }
+    }
     return finishCalendarCallback(reply, config.webUrl, clearState, payload.redirect, "connected", business.slug);
   });
 }

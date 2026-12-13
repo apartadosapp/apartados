@@ -72,6 +72,34 @@ export async function createHoldEvent(
   return event.id;
 }
 
+// Evento ya confirmado, para citas que se confirmaron sin evento
+// previo (p. ej. apartadas y pagadas mientras el negocio no tenía
+// Calendar conectado) y se sincronizan después (issue #69).
+export async function createConfirmedEvent(
+  accessToken: string,
+  calendarId: string,
+  input: HoldEventInput & { depositAmount: number },
+  opts?: { refreshAccessToken?: RefreshAccessToken },
+): Promise<string> {
+  const event = await googleFetch(
+    accessToken,
+    `/${encodeURIComponent(calendarId)}/events`,
+    "POST",
+    {
+      summary: `Cita confirmada — ${input.serviceName} — ${input.customerName}`,
+      description:
+        `Cliente: ${input.customerName} (${input.customerPhone}). ` +
+        `Anticipo pagado con CoDi: $${input.depositAmount} MXN.`,
+      start: { dateTime: input.startAt },
+      end: { dateTime: input.endAt },
+      status: "confirmed",
+    },
+    opts?.refreshAccessToken,
+  );
+  if (typeof event.id !== "string") throw new Error("events.insert sin id");
+  return event.id;
+}
+
 export async function confirmEvent(
   accessToken: string,
   calendarId: string,

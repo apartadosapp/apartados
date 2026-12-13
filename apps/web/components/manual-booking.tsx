@@ -1,5 +1,5 @@
 // Formulario de cita manual del dueño ("Apartar cita para un cliente"):
-// elige fecha y hora, aparta el hueco y entrega el link de
+// elige fecha y hora, confirma para apartar el hueco y entrega el link de
 // confirmación/pago para mandarlo por WhatsApp. Vive en su propia página
 // (/negocio/[slug]/cita, issue #49) como componente claro y localizable.
 // El QR NO se genera aquí: se genera cuando el cliente abre
@@ -49,6 +49,12 @@ export default function ManualBooking({
   const [appointment, setAppointment] = useState<Appointment | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  // La hora elegida todavía NO crea la cita: solo se marca como
+  // seleccionada. El hold y el evento en Calendar se crean al tocar
+  // "Confirmar y apartar cita" (issue #50).
+  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [availabilityVersion, setAvailabilityVersion] = useState(0);
 
   useEffect(() => {
     // Sin actor=business: la API decide por la sesión del dueño.
@@ -57,19 +63,22 @@ export default function ManualBooking({
     })
       .then((r) => r.json())
       .then((d) => {
+        const nextSlots: string[] = d.slots ?? [];
         setService(d.service ?? null);
-        setSlots(d.slots ?? []);
+        setSlots(nextSlots);
+        setSelectedSlot((prev) => (prev && nextSlots.includes(prev) ? prev : null));
         if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
         else setError("");
       })
       .catch(() => setError("No se pudo contactar a la API (¿corre en :3001?)"));
-  }, [date, slug]);
+  }, [date, slug, availabilityVersion]);
 
-  async function createManual(startAt: string) {
+  async function createManual() {
+    if (!selectedSlot || creating) return;
     setError("");
     setCopied(false);
-    if (!service || !name) {
-      setError("Escribe el nombre y teléfono del cliente antes de elegir hora.");
+    if (!service || !name.trim()) {
+      setError("Escribe el nombre y teléfono del cliente antes de confirmar.");
       return;
     }
     const telError = phoneError(phoneCode, phone);
@@ -77,25 +86,40 @@ export default function ManualBooking({
       setError(telError);
       return;
     }
-    const res = await fetch(`${API}/bookings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({
-        businessId,
-        serviceId: service.id,
-        startAt,
-        customerName: name,
-        customerPhone: toInternational(phoneCode, phone),
-        source: "business",
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(apiErrorMessage(data, "No se pudo apartar la hora."));
-      return;
+
+    setCreating(true);
+    try {
+      const res = await fetch(`${API}/bookings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          businessId,
+          serviceId: service.id,
+          startAt: selectedSlot,
+          customerName: name.trim(),
+          customerPhone: toInternational(phoneCode, phone),
+          source: "business",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        // La API valida el traslape al confirmar: si la hora se ocupó
+        // mientras se llenaba el formulario, su mensaje en español se
+        // muestra tal cual y la selección queda para elegir otra hora.
+        setError(apiErrorMessage(data, "No se pudo apartar la hora."));
+        return;
+      }
+      setAppointment(data.appointment);
+      setSelectedSlot(null);
+      // Refresca los huecos: la hora apartada (y los periodos que
+      // traslapa) ya no deben ofrecerse para otra cita manual.
+      setAvailabilityVersion((prev) => prev + 1);
+    } catch {
+      setError("No se pudo contactar a la API (¿corre en :3001?)");
+    } finally {
+      setCreating(false);
     }
-    setAppointment(data.appointment);
   }
 
   const confirmUrl = appointment
@@ -122,7 +146,12 @@ export default function ManualBooking({
             className={styles.input}
             type="date"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value);
+              // Los huecos cambian con la fecha: la hora elegida ya no vale.
+              setSelectedSlot(null);
+              setError("");
+            }}
           />
         </label>
         <div className={styles.fieldRow}>
@@ -148,10 +177,34 @@ export default function ManualBooking({
         {error && <p className={styles.error}>{error}</p>}
         <div className={styles.slotGrid}>
           {slots.map((s) => (
-            <button key={s} className={styles.slotBtn} onClick={() => createManual(s)}>
+            <button
+              key={s}
+              type="button"
+              className={`${styles.slotBtn}${selectedSlot === s ? ` ${styles.slotBtnSelected}` : ""}`}
+              onClick={() => {
+                setSelectedSlot(s);
+                setError("");
+              }}
+              disabled={creating}
+              aria-pressed={selectedSlot === s}
+            >
               {s.slice(11, 16)}
             </button>
           ))}
+        </div>
+        <div className={styles.confirmRow}>
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() => void createManual()}
+            disabled={!selectedSlot || creating}
+          >
+            {creating
+              ? "Apartando cita…"
+              : selectedSlot
+                ? "Confirmar y apartar cita"
+                : "Elige una hora para confirmar"}
+          </button>
         </div>
       </section>
       {appointment && (

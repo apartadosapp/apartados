@@ -19,9 +19,10 @@ export default function LoginForm() {
     ? `${API}/auth/google?returnTo=${encodeURIComponent(returnTo)}`
     : `${API}/auth/google`;
 
-  // Sesión ya iniciada: directo al destino pedido (?next válido) o al
-  // dashboard del dueño, a la tarjeta del cliente o al onboarding,
-  // según lo que sea el usuario, sin dejar /login en el historial.
+  // Sesión ya iniciada: directo al destino pedido (?next válido), al
+  // dashboard del dueño o a la tarjeta del cliente, sin dejar /login en
+  // el historial. Una sesión existente nunca cae en onboarding: ese
+  // destino es solo para la cuenta recién creada en el callback.
   // Sin sesión se muestra el login normal.
   useEffect(() => {
     let cancelado = false;
@@ -40,7 +41,9 @@ export default function LoginForm() {
       .then(async (d) => {
         if (cancelado || !d) return;
         // Dueño (tiene negocios) → su dashboard. Cliente (tiene
-        // historial, sin negocios) → su tarjeta. Nadie nuevo → onboarding.
+        // historial, sin negocios) → su tarjeta. Cuenta existente sin
+        // negocios ni historial → dashboard, donde se le pide crear su
+        // primer negocio; no se le manda otra vez al onboarding.
         if (d.businesses?.length > 0) {
           router.replace("/dashboard");
           return;
@@ -50,7 +53,7 @@ export default function LoginForm() {
         );
         const cData = cRes?.ok ? await cRes.json().catch(() => null) : null;
         if (!cancelado) {
-          router.replace(cData?.negocios?.length > 0 ? "/cliente" : "/onboarding");
+          router.replace(cData?.negocios?.length > 0 ? "/cliente" : "/dashboard");
         }
       })
       .catch(() => {});

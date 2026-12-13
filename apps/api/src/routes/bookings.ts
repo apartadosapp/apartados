@@ -10,8 +10,9 @@
 import type { FastifyInstance } from "fastify";
 import { createAppointmentSchema } from "@apartados/shared";
 import { GoogleAuthExpiredError } from "@apartados/google-calendar";
-import { createHold } from "../services/hold";
+import { createHold, type GoogleCtx } from "../services/hold";
 import { googleCtxForBusiness } from "../services/google-auth";
+import { syncPendingAppointmentsToCalendar } from "../services/calendar-sync";
 import { blockedEndAt, scheduleError, scheduleOf } from "../services/schedule";
 import { isOriginAllowed, requireAuth, resolveOptionalAuth } from "../middleware/auth";
 import type { AppointmentStore } from "../store";
@@ -65,10 +66,10 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
       return reply.status(400).send({ error: fueraDeHorario });
     }
     const google = googleCtxForBusiness(store, business);
-    try {
-      const appointment = await createHold({
+    const holdWith = (ctx: GoogleCtx | null) =>
+      createHold({
         store,
-        google,
+        google: ctx,
         businessId,
         serviceId,
         serviceName: service.name,
@@ -86,17 +87,37 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
         customerUserId: source === "customer" ? (req.user?.id ?? null) : null,
         holdMinutes: source === "business" ? 60 : 10,
       });
+    try {
+      let appointment;
+      try {
+        appointment = await holdWith(google);
+      } catch (err) {
+        // Token de Google caducado (7 días en modo Testing): la cita
+        // se aparta igual solo en base de datos y queda pendiente de
+        // sincronizar (issue #69); al reconectar Calendar aparece en
+        // la agenda. No se le niega la cita al cliente por un token
+        // que solo el dueño puede renovar.
+        if (!(err instanceof GoogleAuthExpiredError) || !google) throw err;
+        req.log.warn(
+          `Calendario de ${business.slug} con token caducado: la cita se aparta en base de datos y queda pendiente de sincronizar`,
+        );
+        appointment = await holdWith(null);
+      }
+      // Sincronización DB → Calendar (issue #69): con Calendar
+      // conectado, una cita nueva también pone al día las pendientes
+      // anteriores. Best effort: un fallo aquí no tumba la cita
+      // recién creada.
+      if (google && appointment.googleEventId) {
+        try {
+          await syncPendingAppointmentsToCalendar({ store, google, business });
+        } catch (err) {
+          req.log.warn({ err }, "No se pudieron sincronizar las citas pendientes a Calendar");
+        }
+      }
       return reply.status(201).send({ appointment });
     } catch (err) {
       if ((err as Error).message === "SLOT_TAKEN") {
         return reply.status(409).send({ error: "Esa hora ya está ocupada, elige otra" });
-      }
-      if (err instanceof GoogleAuthExpiredError) {
-        return reply.status(503).send({
-          error:
-            "El calendario del negocio necesita reconectarse: el acceso de Google caducó. Pídele al negocio que vuelva a conectar su Google Calendar.",
-          code: "google_auth_expired",
-        });
       }
       throw err;
     }
