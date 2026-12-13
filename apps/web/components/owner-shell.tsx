@@ -10,9 +10,14 @@
 // separado de la navegación principal. En móvil el header solo trae
 // la hamburguesa que abre el drawer (OwnerNav) y la X vive dentro de
 // la sidebar. Sin lista de negocios en el resumen (decisión 2026-11-23).
+// Se monta una sola vez desde el layout raíz (DashboardShell), así
+// que persiste entre secciones: el negocio actual se deriva de la
+// ruta (/negocio/[slug]/…) o del ?slug= de Resumen, y los enlaces
+// usan next/link para navegar sin recargar la página.
 "use client";
 
 import { ReactNode, useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import OwnerNav from "./owner-nav";
 import PageShell from "./landing/PageShell";
@@ -132,16 +137,14 @@ const ICONS = {
   ),
 };
 
-export default function OwnerShell({
-  currentSlug,
-  children,
-}: {
-  currentSlug?: string;
-  children: ReactNode;
-}) {
+export default function OwnerShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [businesses, setBusinesses] = useState<{ id: string; slug: string; name: string }[]>([]);
+  // Negocio seleccionado: se conserva al navegar entre secciones. La
+  // ruta manda (/negocio/[slug]/…); en Resumen viene del ?slug= y en
+  // Ajustes queda el último seleccionado.
+  const [selectedSlug, setSelectedSlug] = useState<string | undefined>(undefined);
   // Colapso en desktop (riel de iconos) y drawer en móvil. El estado
   // inicial es expandido/cerrado para que el render del servidor y el
   // primer render del cliente coincidan; la preferencia guardada se
@@ -162,6 +165,28 @@ export default function OwnerShell({
     setDrawerOpen(false);
   }, [pathname]);
 
+  // Sincroniza el negocio seleccionado con la URL: slug de la ruta en
+  // /negocio/[slug]/… o ?slug= en Resumen. popstate cubre atrás/
+  // adelante cuando solo cambia el ?slug= (pathname no cambia).
+  useEffect(() => {
+    const sync = () => {
+      const fromPath = window.location.pathname.match(/^\/negocio\/([^/]+)\//)?.[1];
+      if (fromPath) {
+        try {
+          setSelectedSlug(decodeURIComponent(fromPath));
+        } catch {
+          setSelectedSlug(fromPath);
+        }
+        return;
+      }
+      const fromSearch = new URLSearchParams(window.location.search).get("slug");
+      if (fromSearch) setSelectedSlug(fromSearch);
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, [pathname]);
+
   // Escape cierra el drawer y, mientras está abierto, el fondo no scrollea.
   useEffect(() => {
     if (!drawerOpen) return;
@@ -177,9 +202,10 @@ export default function OwnerShell({
     };
   }, [drawerOpen]);
 
-  // Negocios del dueño para el selector de la sidebar. Sin slug
-  // explícito (p. ej. Ajustes), la navegación apunta al primer negocio
-  // para que Generar cita / Gestionar negocio sigan a mano.
+  // Negocios del dueño para el selector de la sidebar. Sin negocio
+  // seleccionado todavía (p. ej. entrar directo a Ajustes), la
+  // navegación apunta al primer negocio para que Generar cita /
+  // Gestionar negocio sigan a mano.
   useEffect(() => {
     fetch(`${API}/auth/me`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
@@ -202,7 +228,19 @@ export default function OwnerShell({
     });
   }
 
-  const slug = currentSlug ?? businesses[0]?.slug;
+  const slugFromPathRaw = pathname.match(/^\/negocio\/([^/]+)\//)?.[1];
+  let slugFromPath: string | undefined;
+  try {
+    slugFromPath = slugFromPathRaw ? decodeURIComponent(slugFromPathRaw) : undefined;
+  } catch {
+    slugFromPath = slugFromPathRaw;
+  }
+  const slug =
+    slugFromPath ??
+    (selectedSlug &&
+    (businesses.length === 0 || businesses.some((b) => b.slug === selectedSlug))
+      ? selectedSlug
+      : businesses[0]?.slug);
   const activeBusiness = businesses.find((b) => b.slug === slug);
   const avatarColors = slug ? businessAvatarColors(slug) : undefined;
   const links = [
@@ -238,7 +276,7 @@ export default function OwnerShell({
     active: pathname === "/dashboard/ajustes",
   };
   const renderLink = (l: (typeof links)[number]) => (
-    <a
+    <Link
       key={l.href}
       href={l.href}
       className={`${styles.link} ${l.active ? styles.linkActive : ""}`}
@@ -248,7 +286,7 @@ export default function OwnerShell({
     >
       <span className={styles.linkIcon}>{l.icon}</span>
       <span className={styles.linkLabel}>{l.label}</span>
-    </a>
+    </Link>
   );
 
   return (
@@ -261,7 +299,7 @@ export default function OwnerShell({
           aria-label="Secciones del dashboard"
         >
           <div className={styles.brandRow}>
-            <a href="/dashboard" className={styles.brand} title="Apartados">
+            <Link href="/dashboard" className={styles.brand} title="Apartados">
               {/* Marca recortada del logo real (header-logo.svg es
                   marca + wordmark; el contenedor deja ver solo la
                   marca). Al colapsar queda solo el logo, sin texto. */}
@@ -269,7 +307,7 @@ export default function OwnerShell({
                 <img src="/header-logo.svg" alt="" width={982} height={188} />
               </span>
               <span className={styles.brandText}>Apartados</span>
-            </a>
+            </Link>
             {/* Toggle de colapso dentro de la sidebar, pegado a la
                 derecha (solo desktop). En el riel colapsado desaparece
                 y se revela al hover/focus sobre el logo, reemplazándolo. */}
@@ -307,6 +345,7 @@ export default function OwnerShell({
                       : pathname.endsWith("/ajustes") && pathname.startsWith("/negocio/")
                         ? `/negocio/${next}/ajustes`
                         : `/dashboard?slug=${next}`;
+                    setSelectedSlug(next);
                     setDrawerOpen(false);
                     router.push(section);
                   }}
