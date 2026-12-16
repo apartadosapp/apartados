@@ -1,9 +1,11 @@
 // Cliente Pey, aislado. Verificado en docs.pey.mx el 21 nov 2026.
 // Crear cobro: POST https://api.pey.mx/codi/qr  (201 = creado)
 // No hay sandbox todavía: pruebas en producción con montos pequeños ($0.01 MXN).
-// La forma exacta de la respuesta del QR no está documentada en la
-// página principal de docs.pey.mx: se devuelve el JSON tal cual y la
-// web muestra los campos que traiga (qr / qrText / image / url).
+// Respuesta 201 según el OpenAPI oficial de Pey (docs.pey.mx/openapi.json,
+// CoDi API v2026-10-20): { id, qrString, qrImage } — id es el IDC de
+// Banxico, qrString es el payload a codificar en el QR y qrImage es el
+// PNG en base64 (null si no se manda generateImage: true; no lo mandamos,
+// la web renderiza el QR desde qrString).
 //
 // Timeout: POST /codi/qr tarda ~3 minutos en responder en las pruebas
 // reales (21 nov 2026), así que el timeout tiene que ser MAYOR que eso:
@@ -22,6 +24,9 @@ export interface CreatePeyQrInput {
 }
 
 export type PeyQrResponse = Record<string, unknown> & {
+  id?: string;
+  qrString?: string;
+  qrImage?: string | null;
   codiQrId?: string;
   qr?: string;
   qrText?: string;
@@ -92,7 +97,7 @@ export async function createPeyQr(
 
 /** Devuelve lo que la web debe mostrar/escanear, si la respuesta lo trae. */
 export function extractQrPayload(qr: PeyQrResponse): string | null {
-  for (const key of ["qr", "qrText", "qr_text", "image", "url"]) {
+  for (const key of ["qrString", "qr", "qrText", "qr_text", "image", "url"]) {
     const value = qr[key];
     if (typeof value === "string" && value.length > 0) return value;
   }

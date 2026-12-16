@@ -144,7 +144,12 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
     const updated = await store.updateAppointment(appointment.id, {
       depositAmount: amount,
       ...(reward ? { discountAmount: reward.discountAmount } : {}),
-      peyQrId: typeof qr.codiQrId === "string" ? qr.codiQrId : null,
+      peyQrId:
+        typeof qr.id === "string"
+          ? qr.id
+          : typeof qr.codiQrId === "string"
+            ? qr.codiQrId
+            : null,
     });
     return reply.status(201).send({
       appointment: updated,
