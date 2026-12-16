@@ -44,6 +44,17 @@ Monorepo con Turborepo + pnpm + TypeScript:
 
 La web nunca habla directo con Pey ni con Google: solo llama a la API, que es la única que crea la cita, genera el QR y confirma el pago.
 
+## Roadmap
+
+Lo que sigue para Apartados, por fases y sin fechas, está en
+[ROADMAP.md](ROADMAP.md). Lo más fuerte:
+
+- **Ninguna cita sin cuenta de pagos activa**: si el anticipo no tiene a dónde caer, la cita no existe.
+- **Confirmación de asistencia por QR**: el historial y la lealtad dejan de depender de la memoria del negocio.
+- **Recordatorios, cancelación y reprogramación por el cliente**, con reembolso del anticipo según la política del negocio.
+- **Horarios por día de semana y varios servicios por negocio**, como funciona un negocio real.
+- **Personal y recursos múltiples, reportes y suscripción plana** sin comisión por cita.
+
 ## Hackatón México 2026
 
 Apartados participa en Hackatón México 2026, con integración de Pey / CoDi. Dominio: https://apartados.app/
