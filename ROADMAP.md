@@ -33,10 +33,20 @@ para el cliente, sin romper la idea central?
 - **Horarios por día de semana y días de descanso.** Hoy el horario de servicio es un solo rango para todos los días; un negocio real cierra los domingos, abre tarde los sábados y se toma vacaciones.
 - **Varios servicios por negocio.** Cada servicio con su duración y su anticipo (corte, barba, tinte), para que el link público refleje el menú real del negocio y no un solo servicio.
 - **Sincronización Calendar → Apartados.** Hoy la sincronización va de la base de datos hacia Calendar; si el negocio borra o mueve un evento a mano en Calendar, Apartados debe enterarse y reflejarlo, para que el calendario siga siendo la fuente de verdad en ambos sentidos.
+- **Calendario propio de Apartados.** Hoy la agenda vive en Google Calendar y el negocio no tiene una vista de calendario dentro de Apartados; un calendario propio (día y semana, citas apartadas y confirmadas, bloqueos manuales) facilita ver y gestionar la agenda sin salir a Google, manteniendo la sincronización con Calendar.
 
 ## Mediano plazo
 
 - **Lealtad v2.** Anticipo gratis como recompensa (confirmación directa sin QR), porcentaje de descuento sobre el servicio, puntos, varias campañas por negocio y promociones visibles para clientes nuevos: la v1 solo descuenta el anticipo tras cierto número de visitas, y la lealtad es el motivo para que el cliente vuelva al mismo negocio.
+- **Fidelidad avanzada.** Sobre la lealtad v2, funciones para que el negocio retenga clientes sin perseguirlos a mano:
+  - **Niveles de cliente (frecuente / VIP).** Beneficios por nivel según visitas o gasto acumulado, porque el cliente que viene cada semana no debería tratarse igual que el de primera vez.
+  - **Puntos canjeables.** Puntos por visita asistida canjeables por descuento en el anticipo o en el servicio, con saldo visible en la cuenta del cliente: un progreso que se ve es un progreso que se completa.
+  - **Cumpleaños y fechas especiales.** Recompensa automática en el cumpleaños del cliente o en el aniversario de su primera visita, sin que el negocio tenga que acordarse de nadie.
+  - **Campañas segmentadas.** Promociones dirigidas a quien no vuelve hace X días, a la primera visita o a llenar horarios valle, en vez de descuentos parejos que regalan margen a quien ya venía.
+  - **Referidos con recompensa para ambos.** El cliente que trae a otro y el que llega reciben beneficio cuando la primera cita se confirma con anticipo: el boca a boca, pero medible.
+  - **Tarjeta de lealtad digital en el wallet del teléfono.** La tarjeta vive en Apple Wallet / Google Wallet y se actualiza sola con cada visita, sin app que instalar ni tarjeta de cartón que perder.
+  - **Rachas de visitas y recompensas sorpresa.** Premiar la constancia (visitas seguidas sin faltar) y de vez en cuando una recompensa inesperada: la sorpresa retiene más que el descuento predecible.
+  - **Métricas de retención para el negocio.** Clientes que vuelven, tiempo entre visitas, campañas que sí trajeron citas y clientes en riesgo de no regresar: la fidelidad también se gestiona con números.
 - **Personal y recursos múltiples.** Varios barberos, sillones o consultorios por negocio, cada uno con su agenda y su calendario, porque el negocio que crece deja de ser una sola persona con una sola agenda.
 - **Reportes del negocio.** Inasistencias evitadas, anticipos cobrados, horas liberadas por falta de pago y clientes frecuentes: el negocio debe ver en números lo que Apartados le ahorra.
 - **Suscripción plana.** El modelo es suscripción fija por negocio, sin comisión por cita (el dinero va directo a su cuenta); gratis mientras se prueba con negocios reales y con precio cuando el valor esté demostrado.

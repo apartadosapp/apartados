@@ -53,6 +53,8 @@ Lo que sigue para Apartados, por fases y sin fechas, está en
 - **Confirmación de asistencia por QR**: el historial y la lealtad dejan de depender de la memoria del negocio.
 - **Recordatorios, cancelación y reprogramación por el cliente**, con reembolso del anticipo según la política del negocio.
 - **Horarios por día de semana y varios servicios por negocio**, como funciona un negocio real.
+- **Calendario propio de Apartados**: vista día/semana dentro del panel para gestionar la agenda sin salir a Google, sincronizada con Calendar.
+- **Fidelidad avanzada**: niveles de cliente, puntos canjeables, cumpleaños, campañas segmentadas, referidos y tarjeta de lealtad en el wallet del teléfono.
 - **Personal y recursos múltiples, reportes y suscripción plana** sin comisión por cita.
 
 ## Hackatón México 2026
