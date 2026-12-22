@@ -128,7 +128,10 @@ export default function BookingPage() {
         setService(d.service ?? null);
         setSlots(d.slots ?? []);
         setGoogle(d.google ?? "");
-        setRequiresDeposit(d.requiresDeposit ?? true);
+        // Si la API no manda el campo (despliegue a medias), se
+        // asume sin adelanto: nunca mandar al cliente a un QR que
+        // el negocio quizá no puede cobrar.
+        setRequiresDeposit(d.requiresDeposit ?? false);
         if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
       })
       .catch(() => setError("No se pudo contactar a la API (¿corre en :3001?)"));

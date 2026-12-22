@@ -333,3 +333,62 @@ test("con Calendar conectado, el evento nace confirmado y dice sin anticipo", as
   assert.match(String(inserted[0].summary), /Cita confirmada/);
   assert.match(String(inserted[0].description), /Sin anticipo/);
 });
+
+test("cuenta ACTIVE pero Pey sin CoDi habilitado: se confirma sin adelanto, sin error de QR", async () => {
+  // Caso real de Axel en beta (2026-12-22): servicio con anticipo y
+  // cuenta que no puede cobrar CoDi de verdad; Pey responde 400
+  // INVALID_STATE "API key does not have CoDi enabled". El cliente no
+  // debe ver ese error: la cita se confirma sin adelanto.
+  const store = createMemoryStore();
+  await store.saveBankAccount({
+    businessId: BUSINESS_ID,
+    peyBankAccountId: "cuenta-sin-codi",
+    alias: "BBVA negocio",
+    status: "ACTIVE",
+    holderName: "Negocio",
+    clabeLast4: "1234",
+    errorMessage: null,
+  });
+  const app = buildApp(store);
+  const created = await app.inject({
+    method: "POST",
+    url: "/bookings",
+    payload: bookingBody(SLOT),
+  });
+  assert.equal(created.statusCode, 201);
+  assert.equal(created.json().appointment.status, "hold");
+
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.PEY_API_KEY;
+  process.env.PEY_API_KEY = "clave-de-prueba";
+  globalThis.fetch = (async (url: string | URL) => {
+    const href = String(url);
+    if (href.includes("/codi/qr")) {
+      return Response.json(
+        {
+          error: {
+            message: "API key does not have CoDi enabled",
+            type: "INVALID_STATE",
+          },
+        },
+        { status: 400 },
+      );
+    }
+    throw new Error(`fetch no esperado en la prueba: ${href}`);
+  }) as typeof fetch;
+  try {
+    const payment = await app.inject({
+      method: "POST",
+      url: "/payments",
+      payload: { appointmentId: created.json().appointment.id },
+    });
+    assert.equal(payment.statusCode, 200);
+    assert.equal(payment.json().requiresDeposit, false);
+    assert.equal(payment.json().qrPayload, null);
+    assert.equal(payment.json().appointment.status, "confirmed");
+    assert.equal(payment.json().appointment.depositAmount, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    process.env.PEY_API_KEY = originalKey;
+  }
+});

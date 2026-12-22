@@ -33,7 +33,12 @@
 // ya reclamada por otro, y el dueño del negocio no se vincula como
 // cliente de su propio negocio.
 import type { FastifyInstance } from "fastify";
-import { createPeyQr, extractQrPayload, PeyTimeoutError } from "@apartados/pey";
+import {
+  createPeyQr,
+  extractQrPayload,
+  isPeyCodiNotEnabled,
+  PeyTimeoutError,
+} from "@apartados/pey";
 import { createChargeSchema } from "@apartados/shared";
 import { getApplicableReward } from "../services/loyalty";
 import { businessRequiresDeposit } from "../services/deposit";
@@ -69,15 +74,13 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
         if (linked) appointment = linked;
       }
     }
-    // Sin cuenta de pagos activa no hay anticipo que cobrar: la cita
-    // se confirma directo. El monto explícito de prueba tampoco crea
-    // QR en este modo; el QR vuelve cuando la cuenta esté activa.
-    const requiresDeposit = await businessRequiresDeposit(
-      store,
-      appointment.businessId,
-      appointment.depositAmount,
-    );
-    if (!requiresDeposit) {
+    // Confirmación sin adelanto: la cita se confirma directo, sin QR.
+    // Se usa cuando el negocio no tiene cuenta de pagos activa y
+    // también cuando Pey rechaza el QR porque CoDi no está habilitado
+    // en la cuenta/API key (la cuenta figura activa pero no puede
+    // cobrar de verdad): en ambos casos el cliente no debe quedarse
+    // frente a un QR que va a fallar siempre.
+    const confirmSinAdelanto = async () => {
       const business = await store.getBusiness(appointment.businessId);
       const service = await store.getService(appointment.serviceId);
       const google = business ? googleCtxForBusiness(store, business) : null;
@@ -127,6 +130,17 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
         requiresDeposit: false,
         bankAccountStatus: bankAccount ? "pending" : "none",
       });
+    };
+    // Sin cuenta de pagos activa no hay anticipo que cobrar: la cita
+    // se confirma directo. El monto explícito de prueba tampoco crea
+    // QR en este modo; el QR vuelve cuando la cuenta esté activa.
+    const requiresDeposit = await businessRequiresDeposit(
+      store,
+      appointment.businessId,
+      appointment.depositAmount,
+    );
+    if (!requiresDeposit) {
+      return confirmSinAdelanto();
     }
     // Recompensa de lealtad: solo si el monto no viene explícito y la
     // cita es de un cliente con recompensa aplicable. El monto explícito
@@ -184,6 +198,16 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
           error: "La hora se liberó mientras se generaba el QR. Aparta otra hora.",
           code: "hold_expired",
         });
+      }
+      // CoDi no habilitado en la cuenta/API key de Pey (cuenta aún sin
+      // activar): reintentar va a fallar igual, así que la cita se
+      // confirma sin adelanto en vez de dejar al cliente con el error
+      // crudo de Pey. El anticipo vuelve cuando la cuenta se active.
+      if (isPeyCodiNotEnabled(err)) {
+        req.log.warn(
+          `Pey no tiene CoDi habilitado para el negocio ${appointment.businessId}; la cita ${appointment.id} se confirma sin adelanto`,
+        );
+        return confirmSinAdelanto();
       }
       if (err instanceof PeyTimeoutError) {
         return reply.status(503).send({

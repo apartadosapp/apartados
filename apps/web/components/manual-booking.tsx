@@ -70,7 +70,10 @@ export default function ManualBooking({
       .then((d) => {
         const nextSlots: string[] = d.slots ?? [];
         setService(d.service ?? null);
-        setRequiresDeposit(d.requiresDeposit ?? true);
+        // Si la API no manda el campo (despliegue a medias), se
+        // asume sin adelanto: nunca mandar al cliente a un QR que
+        // el negocio quizá no puede cobrar.
+        setRequiresDeposit(d.requiresDeposit ?? false);
         setSlots(nextSlots);
         setSelectedSlot((prev) => (prev && nextSlots.includes(prev) ? prev : null));
         if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));

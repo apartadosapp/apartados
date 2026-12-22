@@ -58,6 +58,44 @@ export class PeyTimeoutError extends Error {
   }
 }
 
+/**
+ * Pey rechazó la creación del QR: lleva el status HTTP y el `type` del
+ * error de Pey (p. ej. "INVALID_STATE") para que la ruta decida. El
+ * mensaje conserva el formato histórico "Pey QR failed: <status> <body>".
+ */
+export class PeyQrError extends Error {
+  readonly status: number;
+  readonly peyType: string | null;
+  constructor(status: number, body: string) {
+    super(`Pey QR failed: ${status} ${body.slice(0, 300)}`);
+    this.name = "PeyQrError";
+    this.status = status;
+    let peyType: string | null = null;
+    try {
+      const parsed = JSON.parse(body) as { error?: { type?: unknown } };
+      if (typeof parsed.error?.type === "string") peyType = parsed.error.type;
+    } catch {
+      // Body no JSON: peyType queda null y manda el mensaje.
+    }
+    this.peyType = peyType;
+  }
+}
+
+/**
+ * ¿Pey no puede cobrar CoDi con esta cuenta/API key? Es el error de la
+ * cuenta aún sin activar ("API key does not have CoDi enabled",
+ * type INVALID_STATE): reintentar el QR va a fallar igual hasta que
+ * Banxico/Pey activen la cuenta, así que la reserva debe confirmarse
+ * sin adelanto en vez de dejar al cliente frente a un QR imposible.
+ */
+export function isPeyCodiNotEnabled(err: unknown): boolean {
+  if (!(err instanceof PeyQrError)) return false;
+  return (
+    err.peyType === "INVALID_STATE" ||
+    /does not have CoDi enabled/i.test(err.message)
+  );
+}
+
 function isTimeoutError(err: unknown): boolean {
   return (
     err instanceof Error &&
@@ -90,7 +128,7 @@ export async function createPeyQr(
   }
   const text = await res.text();
   if (!res.ok) {
-    throw new Error(`Pey QR failed: ${res.status} ${text.slice(0, 300)}`);
+    throw new PeyQrError(res.status, text);
   }
   return JSON.parse(text) as PeyQrResponse;
 }
