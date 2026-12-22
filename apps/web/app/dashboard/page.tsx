@@ -21,6 +21,15 @@ interface MeBusiness {
   // Cuenta de pagos (CoDi): "none" = sin conectar, "pending" = en
   // validación con Banxico, "active" = recibe directo, "error" = rechazada.
   paymentAccountStatus: "none" | "pending" | "active" | "error";
+  // Servicios con anticipo que no se pueden cobrar: están
+  // deshabilitados y nadie puede reservarlos hasta resolverlo.
+  disabledServices: Array<{
+    id: string;
+    name: string;
+    depositAmount: number;
+    reasonCode: string;
+    reason: string;
+  }>;
 }
 
 interface Me {
@@ -34,6 +43,36 @@ function DashboardContent() {
   const slugParam = params.get("slug") ?? "";
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  const [removingDepositId, setRemovingDepositId] = useState<string | null>(null);
+  const [alertError, setAlertError] = useState("");
+
+  // Quitar el anticipo habilita el servicio deshabilitado: pasa a
+  // confirmarse con el botón del cliente, sin pago.
+  async function removeDeposit(businessSlug: string, serviceId: string) {
+    setAlertError("");
+    setRemovingDepositId(serviceId);
+    try {
+      const res = await fetch(
+        `${API}/businesses/${businessSlug}/services/${serviceId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ depositAmount: 0 }),
+        },
+      );
+      if (!res.ok) {
+        setAlertError("No se pudo quitar el anticipo. Inténtalo de nuevo.");
+        return;
+      }
+      const meRes = await fetch(`${API}/auth/me`, { credentials: "include" });
+      if (meRes.ok) setMe(await meRes.json());
+    } catch {
+      setAlertError("No se pudo contactar a la API (¿corre en :3001?)");
+    } finally {
+      setRemovingDepositId(null);
+    }
+  }
 
   useEffect(() => {
     fetch(`${API}/auth/me`, { credentials: "include" })
@@ -122,12 +161,46 @@ function DashboardContent() {
                 </>
               ) : (
                 <>
-                  <span className={styles.chip}>Sin conectar</span>: tus reservas se confirman sin
-                  anticipo —{" "}
+                  <span className={styles.chip}>Sin conectar</span> —{" "}
                   <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>conectar mi CLABE</Link>
                 </>
               )}
             </p>
+            {active.disabledServices.length > 0 && (
+              <div className={styles.notice} role="alert">
+                <p>
+                  <strong>
+                    {active.disabledServices.length === 1
+                      ? "Un servicio está deshabilitado"
+                      : `${active.disabledServices.length} servicios están deshabilitados`}
+                  </strong>{" "}
+                  y nadie puede reservarlos:
+                </p>
+                <ul>
+                  {active.disabledServices.map((s) => (
+                    <li key={s.id}>
+                      <strong>{s.name}</strong> (anticipo ${s.depositAmount}{" "}
+                      MXN): {s.reason}.{" "}
+                      <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>
+                        Conectar o activar mi cuenta de pagos
+                      </Link>{" "}
+                      o{" "}
+                      <button
+                        type="button"
+                        className={styles.btnGhost}
+                        onClick={() => removeDeposit(active.slug, s.id)}
+                        disabled={removingDepositId === s.id}
+                      >
+                        {removingDepositId === s.id
+                          ? "Quitando anticipo…"
+                          : "quitar el anticipo de este servicio"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {alertError && <p className={styles.error}>{alertError}</p>}
+              </div>
+            )}
             <div className={styles.btnRow}>
               <Link
                 className={`${styles.btnLink} ${styles.btnLinkAccent}`}

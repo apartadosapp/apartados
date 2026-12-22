@@ -21,8 +21,14 @@ En `/onboarding`, con tu cuenta de Google. Son 3 pasos:
    sin default. Pública: cualquiera puede reservar desde tu página.
    Privada: solo tú apartas horas y mandas el link por WhatsApp (ver §2).
 
-Hay un paso opcional más: registrar tu cuenta de pagos (ver §5). Puedes
-saltarlo y hacerlo después desde `/negocio/[slug]`.
+Hay un paso más: registrar tu cuenta de pagos (ver §5). Puedes saltarlo
+y hacerlo después desde `/negocio/[slug]`, pero ojo: **un servicio con
+anticipo sin cuenta de pagos activa queda deshabilitado** y nadie podrá
+reservarlo, para que no se confirmen citas sin cobrar el anticipo en
+silencio. El dashboard te alerta con los servicios deshabilitados y la
+razón; se resuelve conectando o activando tu cuenta, o quitando el
+anticipo del servicio (sin anticipo, el cliente confirma su cita con un
+botón y no paga nada por adelantado).
 
 ## 2. Agenda pública o privada
 

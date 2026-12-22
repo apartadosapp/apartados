@@ -1,6 +1,8 @@
 // Página pública de reserva: servicio -> hora -> pago, o confirmación
-// directa sin adelanto si el negocio no tiene cuenta de pagos activa
-// (la API lo dice en /availability como requiresDeposit).
+// con el botón del cliente si el servicio no tiene anticipo. Un
+// servicio con anticipo que el negocio no puede cobrar está
+// deshabilitado: la página se lo dice al cliente y no le deja
+// reservarlo (la API lo dice en /availability como serviceDisabled).
 // La web NUNCA toca Pey ni Google directo: solo llama a apps/api.
 // Si la agenda es privada, no muestra disponibilidad ni formulario:
 // solo el negocio puede apartar huecos (desde /negocio/[slug]) y mandar
@@ -57,9 +59,16 @@ export default function BookingPage() {
   const [service, setService] = useState<Service | null>(null);
   const [slots, setSlots] = useState<string[]>([]);
   const [google, setGoogle] = useState("");
-  // Modo de anticipo del negocio: con cuenta de pagos activa se paga
-  // anticipo con QR; sin ella, la reserva se confirma sin adelanto.
+  // Modo de anticipo del servicio: con cuenta de pagos activa se paga
+  // anticipo con QR; sin anticipo, el cliente confirma con el botón;
+  // con anticipo sin forma de cobrarlo, el servicio está deshabilitado
+  // y no se puede reservar.
   const [requiresDeposit, setRequiresDeposit] = useState(true);
+  const [serviceDisabled, setServiceDisabled] = useState(false);
+  const [disabledReason, setDisabledReason] = useState<string | null>(null);
+  const [disabledServices, setDisabledServices] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
   const [name, setName] = useState("");
   // Teléfono con código de país (issue #45): +52 por defecto, el
   // número nacional a 10 dígitos; se guarda en formato internacional.
@@ -129,6 +138,14 @@ export default function BookingPage() {
         setSlots(d.slots ?? []);
         setGoogle(d.google ?? "");
         setRequiresDeposit(d.requiresDeposit ?? true);
+        setServiceDisabled(d.serviceDisabled ?? false);
+        setDisabledReason(d.disabledReason ?? null);
+        setDisabledServices(
+          (d.services ?? []).filter(
+            (s: { id: string; disabled?: boolean }) =>
+              s.disabled && s.id !== d.service?.id,
+          ),
+        );
         if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
       })
       .catch(() => setError("No se pudo contactar a la API (¿corre en :3001?)"));
@@ -175,7 +192,6 @@ export default function BookingPage() {
       setAppointment(pData.appointment);
       setStatus(pData.appointment?.status ?? "hold");
       setReward(pData.reward ?? null);
-      // Sin adelanto: la API confirmó directo y no hay QR que mostrar.
       if (pData.appointment?.status === "confirmed") return;
       // Si Pey no devolvió un payload legible, no se inventa un QR con el
       // JSON crudo (un banco no lo podría cobrar): se muestra el error y
@@ -225,7 +241,8 @@ export default function BookingPage() {
     }
     // La hora ya está apartada: guardarla ANTES de pedir el QR para que
     // se vea mientras Pey tarda, y para que sobreviva si el QR falla.
-    // Sin adelanto la cita ya viene confirmada y no se pide ningún QR.
+    // Sin anticipo, este toque de "Confirmar cita" ya confirmó la cita
+    // y no se pide ningún QR.
     setAppointment(bData.appointment);
     setStatus(bData.appointment.status);
     if (bData.appointment.status === "confirmed") return;
@@ -276,14 +293,31 @@ export default function BookingPage() {
           {service && (
             <p className={styles.appSubtitle}>
               {service.name} · {service.durationMin} min ·{" "}
-              {requiresDeposit
-                ? `anticipo $${service.depositAmount} MXN`
-                : "sin anticipo, no pagas nada por adelantado"}
+              {serviceDisabled
+                ? `anticipo $${service.depositAmount} MXN · no disponible por ahora`
+                : requiresDeposit
+                  ? `anticipo $${service.depositAmount} MXN`
+                  : "sin anticipo, no pagas nada por adelantado"}
               {google === "not-configured" && " · (Google Calendar aún no conectado: huecos sin filtrar)"}
             </p>
           )}
         </div>
+        {serviceDisabled ? (
+          <div className={styles.card}>
+            <h2 className={styles.cardTitle}>Este servicio no está disponible</h2>
+            <p>
+              {disabledReason ??
+                "Este servicio no está disponible por ahora. Contacta al negocio para apartar tu cita."}
+            </p>
+          </div>
+        ) : (
         <div className={styles.card}>
+          {disabledServices.length > 0 && (
+            <p className={styles.notice}>
+              {disabledServices.map((s) => s.name).join(", ")} no está
+              disponible por ahora.
+            </p>
+          )}
           <label className={styles.field}>
             Fecha
             <input
@@ -340,6 +374,7 @@ export default function BookingPage() {
             </button>
           </div>
         </div>
+        )}
         {appointment && (
           <section className={`${styles.card} ${styles.qrCard}`}>
             <h2 className={styles.cardTitle}>
@@ -356,7 +391,7 @@ export default function BookingPage() {
                 : "sin anticipo"}
             </p>
             {status === "confirmed" && appointment.depositAmount === 0 && (
-              <p>Tu cita quedó confirmada sin adelanto: no pagaste nada por adelantado.</p>
+              <p>Tu cita quedó confirmada sin anticipo: no pagaste nada por adelantado.</p>
             )}
             {reward && (
               <p className={`${styles.notice} ${styles.noticeOk}`}>

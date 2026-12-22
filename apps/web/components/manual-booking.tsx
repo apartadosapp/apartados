@@ -1,7 +1,9 @@
 // Formulario de cita manual del dueño ("Apartar cita para un cliente"):
 // elige fecha y hora, confirma para apartar el hueco y entrega el link de
-// confirmación para mandarlo por WhatsApp. Sin cuenta de pagos activa,
-// la cita nace confirmada sin adelanto y el link solo muestra el resumen.
+// confirmación para mandarlo por WhatsApp. Sin anticipo, la cita queda
+// apartada y el cliente la confirma con el botón del link; con
+// anticipo sin forma de cobrarlo, el servicio está deshabilitado y no
+// se puede apartar.
 // Vive en su propia página
 // (/negocio/[slug]/cita, issue #49) como componente claro y localizable.
 // El QR NO se genera aquí: se genera cuando el cliente abre
@@ -45,9 +47,12 @@ export default function ManualBooking({
   const [date, setDate] = useState(today);
   const [service, setService] = useState<Service | null>(null);
   const [slots, setSlots] = useState<string[]>([]);
-  // Modo de anticipo del negocio (lo dice /availability): sin cuenta de
-  // pagos activa, la cita manual se confirma directo, sin adelanto.
+  // Modo de anticipo del servicio (lo dice /availability): con cuenta
+  // activa el cliente paga el QR; sin anticipo confirma con el botón
+  // del link; con anticipo sin forma de cobrarlo, deshabilitado.
   const [requiresDeposit, setRequiresDeposit] = useState(true);
+  const [serviceDisabled, setServiceDisabled] = useState(false);
+  const [disabledReason, setDisabledReason] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [phoneCode, setPhoneCode] = useState(DEFAULT_PHONE_CODE);
@@ -71,6 +76,8 @@ export default function ManualBooking({
         const nextSlots: string[] = d.slots ?? [];
         setService(d.service ?? null);
         setRequiresDeposit(d.requiresDeposit ?? true);
+        setServiceDisabled(d.serviceDisabled ?? false);
+        setDisabledReason(d.disabledReason ?? null);
         setSlots(nextSlots);
         setSelectedSlot((prev) => (prev && nextSlots.includes(prev) ? prev : null));
         if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
@@ -132,9 +139,9 @@ export default function ManualBooking({
     ? `${typeof window !== "undefined" ? window.location.origin : ""}/confirmar/${appointment.id}`
     : "";
   const waText = appointment && service
-    ? appointment.status === "confirmed"
-      ? `Hola ${name}, tu cita en ${businessName} quedó confirmada: ${service.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Sin anticipo, no pagas nada por adelantado. Detalles aquí: ${confirmUrl}`
-      : `Hola ${name}, te aparto tu cita en ${businessName}: ${service.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Confirma y paga tu anticipo de $${appointment.depositAmount} MXN aquí: ${confirmUrl}`
+    ? appointment.depositAmount > 0
+      ? `Hola ${name}, te aparto tu cita en ${businessName}: ${service.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Confirma y paga tu anticipo de $${appointment.depositAmount} MXN aquí: ${confirmUrl}`
+      : `Hola ${name}, te aparto tu cita en ${businessName}: ${service.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Sin anticipo: confirma tu cita aquí: ${confirmUrl}`
     : "";
   // wa.me pide el número con código de país, sin el +.
   const waUrl = `https://wa.me/${toInternational(phoneCode, phone).replace(/\D/g, "")}?text=${encodeURIComponent(waText)}`;
@@ -146,9 +153,18 @@ export default function ManualBooking({
         {service && (
           <p>
             {service.name} · {service.durationMin} min ·{" "}
-            {requiresDeposit
-              ? `anticipo $${service.depositAmount} MXN`
-              : "sin anticipo, la cita se confirma directo"}
+            {serviceDisabled
+              ? `anticipo $${service.depositAmount} MXN · deshabilitado`
+              : requiresDeposit
+                ? `anticipo $${service.depositAmount} MXN`
+                : "sin anticipo, el cliente confirma con el botón del link"}
+          </p>
+        )}
+        {serviceDisabled && (
+          <p className={styles.notice}>
+            Este servicio está deshabilitado porque {disabledReason ?? "no se puede cobrar el anticipo"}.
+            No se pueden apartar citas de este servicio hasta que conectes o
+            actives tu cuenta de pagos, o quites el anticipo del servicio.
           </p>
         )}
         <label className={styles.field}>
@@ -221,15 +237,13 @@ export default function ManualBooking({
       {appointment && (
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>
-            {appointment.status === "confirmed"
-              ? "Cita confirmada — mándale este link al cliente"
-              : "Cita apartada — mándale este link al cliente"}
+            Cita apartada — mándale este link al cliente
           </h2>
           <p>
             {formatCitaFecha(appointment.startAt)} ·{" "}
-            {appointment.status === "confirmed"
-              ? "sin anticipo, ya quedó confirmada."
-              : `anticipo $${appointment.depositAmount} MXN · el cliente tiene 60 minutos para confirmar y pagar.`}
+            {appointment.depositAmount > 0
+              ? `anticipo $${appointment.depositAmount} MXN · el cliente tiene 60 minutos para confirmar y pagar.`
+              : "sin anticipo · el cliente tiene 60 minutos para confirmar con el botón del link."}
           </p>
           <p className={styles.linkBox}>{confirmUrl}</p>
           <div className={styles.btnRow}>

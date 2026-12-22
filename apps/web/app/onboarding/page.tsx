@@ -262,8 +262,9 @@ function OnboardingContent() {
               </button>
             </div>
             <p>
-              Si la saltas, tus reservas se confirman sin anticipo hasta que
-              conectes tu cuenta desde la página del negocio.
+              Si la saltas, tus servicios con anticipo quedan deshabilitados
+              y nadie podrá reservarlos hasta que conectes tu cuenta desde
+              la página del negocio.
             </p>
           </section>
         )}
