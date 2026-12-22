@@ -445,6 +445,22 @@ export async function createPrismaStore(prisma: PrismaClient): Promise<Appointme
       const list = await prisma.service.findMany({ where: { businessId } });
       return list.map(toServiceRecord);
     },
+    updateService: async (id, patch) => {
+      try {
+        const updated = await prisma.service.update({
+          where: { id },
+          data: {
+            ...(patch.depositAmount !== undefined
+              ? { depositAmount: patch.depositAmount }
+              : {}),
+          },
+        });
+        return toServiceRecord(updated);
+      } catch (err) {
+        if (isNotFound(err)) return undefined;
+        throw err;
+      }
+    },
     createAppointment: async (a) => {
       // numRef secuencial de 7 dígitos (Pey lo exige numérico). Se calcula
       // como max+1; si dos reservas chocan en el unique, se reintenta.

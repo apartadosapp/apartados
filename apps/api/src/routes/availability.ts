@@ -17,7 +17,10 @@ import { resolveOptionalAuth } from "../middleware/auth";
 import { makeRefreshAccessToken } from "../services/google-auth";
 import { appointmentBlocksSlot } from "../services/hold";
 import { periodStarts, scheduleOf } from "../services/schedule";
-import { businessRequiresDeposit } from "../services/deposit";
+import {
+  depositStateForAccount,
+  resolveBankAccount,
+} from "../services/deposit";
 import type { AppointmentStore } from "../store";
 
 export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore) {
@@ -40,15 +43,59 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
     }
     const services = await store.listServices(business.id);
     if (services.length === 0) return reply.status(404).send({ error: "Sin servicios" });
-    const service = services[0];
-    // Modo de anticipo (services/deposit.ts): la página pública y la
-    // cita manual muestran "anticipo $X" solo si el negocio tiene
-    // cuenta de pagos activa; si no, la reserva es sin adelanto.
-    const requiresDeposit = await businessRequiresDeposit(
-      store,
-      business.id,
-      service.depositAmount,
-    );
+    // Modo de anticipo por servicio (services/deposit.ts): un servicio
+    // con anticipo que el negocio no puede cobrar queda deshabilitado
+    // y no ofrece huecos; los demás servicios siguen reservables. Se
+    // ofrece el primer servicio habilitado; si todos están
+    // deshabilitados, se devuelve el primero con su aviso para que la
+    // página pública se lo diga al cliente en vez de dejarlo reservar.
+    const account = services.some((s) => s.depositAmount > 0)
+      ? await resolveBankAccount(store, business.id)
+      : undefined;
+    const serviceStates = services.map((s) => ({
+      service: s,
+      state: depositStateForAccount(account, s.depositAmount),
+    }));
+    const chosen =
+      serviceStates.find(({ state }) => !state.disabled) ?? serviceStates[0];
+    const service = chosen.service;
+    const requiresDeposit = chosen.state.requiresDeposit;
+    const serviceDisabled = chosen.state.disabled;
+    const disabledReasonCode = chosen.state.reasonCode;
+    // Al dueño se le dice la razón exacta; al cliente, un mensaje claro
+    // sin detalles de la cuenta del negocio.
+    const disabledReason = serviceDisabled
+      ? isOwner
+        ? chosen.state.ownerReason
+        : chosen.state.clientMessage
+      : null;
+    const servicesView = serviceStates.map(({ service: s, state }) => ({
+      ...s,
+      disabled: state.disabled,
+      disabledReason: state.disabled
+        ? isOwner
+          ? state.ownerReason
+          : state.clientMessage
+        : null,
+    }));
+    if (serviceDisabled) {
+      return {
+        business: business.slug,
+        visibility: business.agendaVisibility,
+        service,
+        services: servicesView,
+        date,
+        google:
+          business.googleAccessToken && business.calendarId
+            ? "connected"
+            : "not-configured",
+        requiresDeposit,
+        serviceDisabled,
+        disabledReason,
+        disabledReasonCode,
+        slots: [],
+      };
+    }
 
     // Inicios posibles según el horario configurado. Un hueco apartado
     // (hold vigente o confirmado) deja de ofrecerse como libre;
@@ -68,9 +115,13 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
         business: business.slug,
         visibility: business.agendaVisibility,
         service,
+        services: servicesView,
         date,
         google: "not-configured",
         requiresDeposit,
+        serviceDisabled,
+        disabledReason,
+        disabledReasonCode,
         slots: freeByStored.map((c) => c.startAt),
       };
     }
@@ -106,9 +157,13 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
       business: business.slug,
       visibility: business.agendaVisibility,
       service,
+      services: servicesView,
       date,
       google: "connected",
       requiresDeposit,
+      serviceDisabled,
+      disabledReason,
+      disabledReasonCode,
       slots: free.map((c) => c.startAt),
     };
   });

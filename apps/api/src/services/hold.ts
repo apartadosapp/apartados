@@ -8,10 +8,11 @@
 // solo en base de datos y googleEventId queda null: así el sábado puede
 // avanzar el flujo de Pey aunque el OAuth de Google se atore.
 //
-// Sin anticipo (confirmDirectly, services/deposit.ts): el negocio no
-// tiene cuenta de pagos activa y la cita nace confirmada, sin hold de
-// pago ni QR. El evento de Google nace confirmado (no "en espera") y
-// la cita guarda depositAmount 0: nadie pagó nada por adelantado.
+// Sin anticipo (services/deposit.ts): la reserva pública ya trae el
+// botón explícito del cliente y nace confirmada (confirmDirectly); la
+// cita manual queda en hold hasta que el cliente confirme con el
+// botón de /confirmar/[id]. En ambos casos sin QR y con
+// depositAmount 0: nadie pagó nada por adelantado.
 import {
   getFreeBusy,
   overlaps,
@@ -88,10 +89,9 @@ export async function createHold(input: {
   // lleva: esa cita se reclama después en /confirmar.
   customerUserId?: string | null;
   holdMinutes?: number;
-  // Reserva sin adelanto: la cita se confirma al crearla, sin esperar
-  // pago. depositAmount se guarda en 0 aunque el servicio tenga un
-  // anticipo configurado: ese anticipo solo se cobra cuando el negocio
-  // tiene cuenta de pagos activa.
+  // Reserva pública sin anticipo: el cliente ya tocó "Confirmar cita",
+  // así que nace confirmada sin esperar pago. La cita manual sin
+  // anticipo no lo lleva: espera el botón del cliente en el link.
   confirmDirectly?: boolean;
 }): Promise<AppointmentRecord> {
   const start = new Date(input.startAt);
@@ -155,9 +155,9 @@ export async function createHold(input: {
         );
   }
 
-  // Sin adelanto no hay hold que vencer: expiresAt queda en el fin de
-  // la cita solo porque la columna es obligatoria; release-expired
-  // únicamente libera citas en hold.
+  // Confirmada directo no hay hold que vencer: expiresAt queda en el
+  // fin de la cita solo porque la columna es obligatoria;
+  // release-expired únicamente libera citas en hold.
   const expiresAt = input.confirmDirectly
     ? endAt
     : new Date(Date.now() + (input.holdMinutes ?? 10) * 60_000).toISOString();

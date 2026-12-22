@@ -37,20 +37,41 @@ hold de 10 min**. Los 4 pasos corresponden a los endpoints
 `GET /availability`, `POST /bookings`, `POST /payments` y
 `POST /webhooks/pey` (código en `apps/api/src/routes/`).
 
-### Modo sin adelanto
+### Servicios deshabilitados y confirmación sin anticipo
 
-El anticipo solo se cobra si el negocio tiene **cuenta de pagos activa**
-(`apps/api/src/services/deposit.ts`). Sin cuenta, con la cuenta en
-validación o rechazada, la reserva se **confirma directo, sin pago**: no
-hay hold de pago ni QR, la cita nace `confirmed` con `depositAmount` 0 y
-su evento de Google nace confirmado diciendo "sin anticipo". Aplica a la
-reserva pública y a la cita manual. `/availability`, `POST /bookings` y
-`GET /appointments/:id` traen `requiresDeposit` para que la web muestre
-el modo correcto. Un hold que haya nacido antes de este modo se confirma
-directo en `POST /payments` (sin QR y sin quemar la recompensa de
-lealtad: el descuento de anticipo no aplica cuando no hay anticipo).
-Cuando la cuenta se active, las reservas nuevas vuelven al flujo de
-anticipo de abajo sin tocar nada más.
+El modo de anticipo de cada servicio lo decide
+`apps/api/src/services/deposit.ts`. Hay tres modos:
+
+- **Con anticipo**: anticipo mayor a $0 y **cuenta de pagos activa**
+  que puede generar el QR. Flujo de siempre: hold → QR → el webhook
+  confirma.
+- **Sin anticipo**: el servicio tiene anticipo $0. La cita se confirma
+  sin pago, pero con un **botón explícito del cliente**: en la página
+  pública al tocar "Confirmar cita", o en `/confirmar/[id]` para la
+  cita manual (`POST /appointments/:id/confirm`). Entrar al link nunca
+  confirma nada por sí solo; la cita manual nace en `hold` (60 min) y
+  su evento de Google se confirma recién con el botón, diciendo "sin
+  anticipo". La recompensa de lealtad no se quema: el descuento de
+  anticipo no aplica cuando no hay anticipo.
+- **Deshabilitado**: anticipo mayor a $0 sin forma de cobrarlo (sin
+  cuenta de pagos conectada, en validación, rechazada, o Pey ya
+  rechazó un QR por CoDi no habilitado). No se aceptan citas de ese
+  servicio en ninguna superficie — reserva pública, cita manual y
+  `POST /payments` responden `403 service_disabled` — porque confirmar
+  sin cobro en silencio le haría perder al negocio el dinero de los
+  adelantos. La página pública se lo dice al cliente y no ofrece
+  huecos de ese servicio (los demás servicios siguen reservables); el
+  dashboard alerta al dueño con cada servicio deshabilitado y su
+  razón, con las acciones para resolverlo: conectar o activar la
+  cuenta de pagos, o quitar el anticipo del servicio
+  (`PATCH /businesses/:slug/services/:serviceId`). Cuando la cuenta se
+  active, el servicio se habilita solo.
+
+`/availability` trae `requiresDeposit`, `serviceDisabled` y
+`disabledReason` (razón exacta para el dueño, mensaje claro para el
+cliente) más la lista `services` con el estado de cada uno;
+`GET /appointments/:id` trae lo mismo para la cita, más
+`canConfirmWithoutDeposit` cuando espera el botón del cliente.
 
 ## 2. Paso 1 — Disponibilidad
 
@@ -131,8 +152,8 @@ La cita manual nace sin cuenta: el cliente la reclama después (ver §7).
    aquí: se registra al confirmar (ver §5), para no quemar la recompensa de
    un cliente que nunca paga.
 4. Crea el QR en Pey (`createPeyQr` de `@apartados/pey`) con el `numRef` de
-   la cita. Aquí la cuenta bancaria ya está **activa** (sin ella la cita se
-   confirmó directo, ver "Modo sin adelanto"), así que el QR se crea con su
+   la cita. Aquí la cuenta bancaria ya está **activa** (sin ella el servicio
+   estaría deshabilitado, ver arriba), así que el QR se crea con su
    `bankAccountId` y el anticipo cae directo en su cuenta. El QR se genera
    como imagen escaneable en la web con `react-qr-code`.
 5. Guarda el `Payment` en `pending` y devuelve el QR.
@@ -148,7 +169,12 @@ La cita manual nace sin cuenta: el cliente la reclama después (ver §7).
   quedan dos QR vivos con la misma referencia.
 - El monto debe ser positivo (`createChargeSchema` en
   `packages/shared/src/schemas.ts`): un anticipo de $0 nunca genera QR; la
-  confirmación sin adelanto va por el modo de arriba, no por un cobro.
+  confirmación sin anticipo va por el botón del cliente, no por un cobro.
+- Si Pey rechaza el QR porque la cuenta no tiene CoDi habilitado, la API
+  responde **503 `service_disabled`** con un mensaje claro para el cliente
+  (no el error crudo de Pey), la cita **no** se confirma sin cobro y la
+  cuenta queda marcada: el servicio se deshabilita y el dashboard alerta
+  al dueño hasta que vuelva a conectar su cuenta de pagos.
 
 ## 5. Paso 4 — Confirmación: el webhook de Pey
 
@@ -194,7 +220,7 @@ esa cita: `POST /payments` responde 409 `hold_expired`.
 | Estado | Significado |
 | --- | --- |
 | `hold` | Apartada, esperando el pago (10 o 60 min) |
-| `confirmed` | Confirmada, pagada o sin adelanto (`depositAmount` 0); el evento está confirmado en Google |
+| `confirmed` | Confirmada, pagada o sin anticipo (`depositAmount` 0); el evento está confirmado en Google |
 | `released` | Hold vencido sin pago; el hueco se liberó |
 | `cancelled` | Cancelada |
 
@@ -204,8 +230,8 @@ esa cita: `POST /payments` responde 409 `hold_expired`.
 
 `POST /appointments/:id/claim` (`apps/api/src/routes/bookings.ts`): el
 cliente guarda en su cuenta una cita que el negocio creó manual. Sesión
-obligatoria, en `hold` o ya `confirmed` (la cita manual sin adelanto nace
-confirmada). Responde 409 si la cita ya tiene otro dueño, si
+obligatoria, en `hold` o ya `confirmed` (la cita manual sin anticipo se
+puede guardar antes o después de que el cliente la confirme con su botón). Responde 409 si la cita ya tiene otro dueño, si
 el teléfono no coincide con el que registró el negocio ("esta cita es de otro
 número", tolerante a `+52` y espacios) o si el dueño del negocio intenta
 reclamar sus propias citas como cliente. Reclamar la propia cita dos veces es

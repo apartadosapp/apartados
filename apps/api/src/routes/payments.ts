@@ -20,11 +20,15 @@
 // descuento queda guardado en la cita para que el webhook registre la
 // redemption al confirmar.
 //
-// Sin adelanto: si el negocio no tiene cuenta de pagos activa, no hay
-// QR que generar. Un hold que haya nacido antes de este modo (o con la
-// cuenta aún en validación) se confirma directo aquí, sin pago y sin
-// quemar la recompensa de lealtad: el descuento de anticipo no aplica
-// cuando no hay anticipo.
+// Servicio deshabilitado: si el anticipo no se puede cobrar (sin
+// cuenta de pagos activa), aquí NO se confirma sin cobro en silencio:
+// se responde que el servicio no está disponible y la cita no se
+// confirma (services/deposit.ts). Una cita sin anticipo tampoco se
+// confirma aquí: la confirma el cliente con su botón en
+// POST /appointments/:id/confirm. Si Pey rechaza el QR por CoDi no
+// habilitado aunque la cuenta figure activa, el cliente ve el mismo
+// mensaje claro (no el error crudo de Pey) y la cuenta queda marcada
+// para que el servicio se deshabilite y el dashboard alerte al dueño.
 //
 // Citas reclamables: si el que paga trae sesión de cliente y la cita
 // aún no tiene cuenta, se vincula aquí (mismo efecto que el botón de
@@ -36,11 +40,10 @@ import type { FastifyInstance } from "fastify";
 import { createPeyQr, extractQrPayload, PeyTimeoutError } from "@apartados/pey";
 import { createChargeSchema } from "@apartados/shared";
 import { getApplicableReward } from "../services/loyalty";
-import { businessRequiresDeposit } from "../services/deposit";
-import { confirmAppointment } from "../services/confirm";
-import { googleCtxForBusiness } from "../services/google-auth";
-import { syncPendingAppointmentsToCalendar } from "../services/calendar-sync";
-import { GoogleAuthExpiredError } from "@apartados/google-calendar";
+import {
+  CODI_NOT_ENABLED_MARKER,
+  serviceDepositState,
+} from "../services/deposit";
 import { resolveOptionalAuth } from "../middleware/auth";
 import type { AppointmentStore } from "../store";
 
@@ -69,63 +72,30 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
         if (linked) appointment = linked;
       }
     }
-    // Sin cuenta de pagos activa no hay anticipo que cobrar: la cita
-    // se confirma directo. El monto explícito de prueba tampoco crea
-    // QR en este modo; el QR vuelve cuando la cuenta esté activa.
-    const requiresDeposit = await businessRequiresDeposit(
+    // Sin anticipo no hay QR que generar ni confirmación gratuita por
+    // esta vía: la cita la confirma el cliente con su botón.
+    if (appointment.depositAmount <= 0) {
+      return reply.status(409).send({
+        error:
+          "Esta cita no tiene anticipo: confírmala con el botón de confirmación.",
+        code: "sin_anticipo",
+        appointment,
+      });
+    }
+    // Anticipo sin forma de cobrarlo: servicio deshabilitado. Nada de
+    // confirmar sin cobro en silencio; el cliente ve que el servicio
+    // no está disponible y la cita no se confirma.
+    const depositState = await serviceDepositState(
       store,
       appointment.businessId,
       appointment.depositAmount,
     );
-    if (!requiresDeposit) {
-      const business = await store.getBusiness(appointment.businessId);
-      const service = await store.getService(appointment.serviceId);
-      const google = business ? googleCtxForBusiness(store, business) : null;
-      let confirmed;
-      try {
-        confirmed = await confirmAppointment({
-          store,
-          google,
-          appointment,
-          serviceName: service?.name ?? "Servicio",
-          transactionId: "",
-          depositPaid: false,
-        });
-      } catch (err) {
-        // Token de Google caducado: la cita se confirma igual en base
-        // de datos y su evento se sincroniza al reconectar Calendar
-        // (issue #69), igual que en el webhook de pago.
-        if (!(err instanceof GoogleAuthExpiredError)) throw err;
-        req.log.warn(
-          `Cita ${appointment.id} confirmada sin anticipo pero el calendario no se pudo actualizar (token caducado, negocio ${business?.slug} debe reconectar)`,
-        );
-        confirmed = await store.updateAppointment(appointment.id, {
-          status: "confirmed",
-          transactionId: "",
-        });
-      }
-      // depositAmount en 0: nadie pagó nada por adelantado, y así lo
-      // muestran la web, el historial y el evento de Calendar. La
-      // recompensa de lealtad no se registra: sigue disponible para
-      // cuando el negocio sí cobre anticipo.
-      const zeroed = confirmed
-        ? await store.updateAppointment(confirmed.id, { depositAmount: 0 })
-        : undefined;
-      if (google && business) {
-        try {
-          await syncPendingAppointmentsToCalendar({ store, google, business });
-        } catch (err) {
-          req.log.warn({ err }, "No se pudieron sincronizar las citas pendientes a Calendar");
-        }
-      }
-      const bankAccount = await store.getBankAccount(appointment.businessId);
-      return reply.status(200).send({
-        appointment: zeroed ?? confirmed,
-        qr: null,
-        qrPayload: null,
-        reward: null,
-        requiresDeposit: false,
-        bankAccountStatus: bankAccount ? "pending" : "none",
+    if (depositState.disabled) {
+      return reply.status(403).send({
+        error: depositState.clientMessage,
+        code: "service_disabled",
+        reasonCode: depositState.reasonCode,
+        appointment,
       });
     }
     // Recompensa de lealtad: solo si el monto no viene explícito y la
@@ -163,9 +133,9 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
       return reply.status(400).send({ error: parsed.error.flatten() });
     }
     // Cuenta de pagos del negocio (CoDi): aquí la cuenta ya está ACTIVE
-    // (sin ella la cita se confirmó directo arriba), así que el QR se
-    // crea con su bankAccountId y el anticipo cae directo en su cuenta,
-    // sin pasar por Apartados.
+    // y puede cobrar (sin ella el servicio estaría deshabilitado
+    // arriba), así que el QR se crea con su bankAccountId y el anticipo
+    // cae directo en su cuenta, sin pasar por Apartados.
     const bankAccount = await store.getBankAccount(appointment.businessId);
     const bankAccountActive = bankAccount?.status === "ACTIVE";
     let qr;
@@ -183,6 +153,27 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
         return reply.status(409).send({
           error: "La hora se liberó mientras se generaba el QR. Aparta otra hora.",
           code: "hold_expired",
+        });
+      }
+      // Pey rechaza el QR porque la cuenta no tiene CoDi habilitado:
+      // el servicio no puede cobrar de verdad. Se marca la cuenta para
+      // deshabilitar el servicio y alertar al dueño en el dashboard, y
+      // al cliente se le dice claro que no está disponible, sin el
+      // error crudo de Pey y sin confirmar la cita sin cobro.
+      const errMessage = err instanceof Error ? err.message : "";
+      if (/does not have CoDi enabled/i.test(errMessage)) {
+        if (bankAccount) {
+          await store.saveBankAccount({
+            ...bankAccount,
+            errorMessage: CODI_NOT_ENABLED_MARKER,
+          });
+        }
+        return reply.status(503).send({
+          error:
+            "Este servicio no está disponible por ahora porque el negocio aún no puede cobrar el anticipo en línea. Tu cita no se confirmó; contacta al negocio.",
+          code: "service_disabled",
+          reasonCode: "cuenta-sin-codi",
+          appointment: fresh,
         });
       }
       if (err instanceof PeyTimeoutError) {
