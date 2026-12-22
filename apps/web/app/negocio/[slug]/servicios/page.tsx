@@ -272,11 +272,11 @@ function ServiciosContent() {
     const body = quick
       ? { name: draft.name, description: draft.description }
       : {
-          name: draft.name,
-          description: draft.description,
-          durationMin: Number(draft.durationMin),
-          depositAmount: Number(draft.depositAmount),
-        };
+        name: draft.name,
+        description: draft.description,
+        durationMin: Number(draft.durationMin),
+        depositAmount: Number(draft.depositAmount),
+      };
     try {
       const res = await fetch(
         serviceId
@@ -406,13 +406,16 @@ function ServiciosContent() {
                   </span>
                 )}
                 <span className={styles.serviceMeta}>
+                  <b>
+                    {service.disabled && service.disabledReason
+                    ? `No se puede reservar: ${service.disabledReason}.`
+                    : ""}
+                  </b>
+                  <br />
                   {service.durationMin} min ·{" "}
                   {service.depositAmount > 0
                     ? `$${service.depositAmount} de anticipo`
                     : "Sin anticipo"}
-                  {service.disabled && service.disabledReason
-                    ? ` · No se puede reservar: ${service.disabledReason}.`
-                    : ""}
                 </span>
               </button>
               <span
