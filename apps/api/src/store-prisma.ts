@@ -92,6 +92,7 @@ function toServiceRecord(s: PrismaService): ServiceRecord {
     id: s.id,
     businessId: s.businessId,
     name: s.name,
+    description: s.description,
     durationMin: s.durationMin,
     depositAmount: s.depositAmount,
   };
@@ -424,6 +425,7 @@ export async function createPrismaStore(prisma: PrismaClient): Promise<Appointme
           ...(s.id ? { id: s.id } : {}),
           businessId: s.businessId,
           name: s.name,
+          description: s.description,
           durationMin: s.durationMin,
           depositAmount: s.depositAmount,
         },
@@ -450,6 +452,13 @@ export async function createPrismaStore(prisma: PrismaClient): Promise<Appointme
         const updated = await prisma.service.update({
           where: { id },
           data: {
+            ...(patch.name !== undefined ? { name: patch.name } : {}),
+            ...(patch.description !== undefined
+              ? { description: patch.description }
+              : {}),
+            ...(patch.durationMin !== undefined
+              ? { durationMin: patch.durationMin }
+              : {}),
             ...(patch.depositAmount !== undefined
               ? { depositAmount: patch.depositAmount }
               : {}),
@@ -460,6 +469,20 @@ export async function createPrismaStore(prisma: PrismaClient): Promise<Appointme
         if (isNotFound(err)) return undefined;
         throw err;
       }
+    },
+    deleteService: async (id) => {
+      // Todo en una transacción, hijos primero (pagos → redenciones →
+      // citas → servicio), igual que deleteBusiness: sin onDelete:
+      // Cascade, un pago o una redención huérfanos bloquearían el
+      // borrado por FK.
+      await prisma.$transaction([
+        prisma.payment.deleteMany({ where: { appointment: { serviceId: id } } }),
+        prisma.loyaltyRedemption.deleteMany({
+          where: { appointment: { serviceId: id } },
+        }),
+        prisma.appointment.deleteMany({ where: { serviceId: id } }),
+        prisma.service.delete({ where: { id } }),
+      ]);
     },
     createAppointment: async (a) => {
       // numRef secuencial de 7 dígitos (Pey lo exige numérico). Se calcula

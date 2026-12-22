@@ -10,11 +10,20 @@
 // dueño del negocio.
 // barberia-demo se reclama en el login de su dueño (Fase 3,
 // DEMO_OWNER_GOOGLE_SUB); hasta entonces su PATCH da 403 para todos.
-// PATCH /businesses/:slug/services/:serviceId { depositAmount } —
-// edita el anticipo de un servicio. Ponerlo en $0 es la salida de un
-// servicio deshabilitado por no poder cobrar el anticipo
-// (services/deposit.ts): pasa a confirmarse con el botón del cliente.
-// Solo el dueño.
+// Servicios del negocio (página Servicios del dashboard), solo el dueño:
+// GET /businesses/:slug/services — lista con el estado de cada uno
+// (deshabilitado cuando tiene anticipo y no hay forma de cobrarlo,
+// services/deposit.ts, con la razón para el dueño).
+// POST /businesses/:slug/services { name, description?, durationMin,
+// depositAmount } — crea un servicio.
+// PATCH /businesses/:slug/services/:serviceId { name?, description?,
+// durationMin?, depositAmount? } — edición parcial: la completa de la
+// tarjeta, la rápida (nombre y descripción) y la de solo anticipo
+// (ponerlo en $0 habilita un servicio deshabilitado: pasa a
+// confirmarse con el botón del cliente).
+// DELETE /businesses/:slug/services/:serviceId — borra el servicio y
+// sus citas (con pagos y redenciones); los eventos de Google de esas
+// citas se borran antes, best effort, como al borrar el negocio.
 // DELETE /businesses/:slug — borra el negocio y sus dependientes
 // (servicios, citas y sus pagos, cuenta de Google y cuenta de pagos).
 // También borra los eventos de Google de las citas (best effort).
@@ -22,17 +31,27 @@ import type { FastifyInstance } from "fastify";
 import { deleteEvent } from "@apartados/google-calendar";
 import {
   createBusinessSchema,
+  createServiceSchema,
   updateBusinessSchema,
-  updateServiceDepositSchema,
+  updateServiceSchema,
 } from "@apartados/shared";
 import {
   isOriginAllowed,
   requireAuth,
   requireBusinessOwner,
 } from "../middleware/auth";
+import {
+  depositStateForAccount,
+  resolveBankAccount,
+} from "../services/deposit";
 import { googleCtxForBusiness } from "../services/google-auth";
 import { DEFAULT_SCHEDULE } from "../services/schedule";
-import type { AppointmentStore, BusinessRecord } from "../store";
+import type {
+  AppointmentStore,
+  BusinessRecord,
+  PeyBankAccountRecord,
+  ServiceRecord,
+} from "../store";
 
 function publicBusiness(business: BusinessRecord) {
   return {
@@ -47,6 +66,42 @@ function publicBusiness(business: BusinessRecord) {
     closeMinutes: business.closeMinutes,
     slotMinutes: business.slotMinutes,
   };
+}
+
+// Vista de un servicio para el dueño: el registro más su estado de
+// anticipo. `disabled` marca el servicio con anticipo que no se puede
+// cobrar (nadie puede reservarlo) y `disabledReason` es la razón para
+// el dueño, la misma que alerta Resumen.
+async function servicesView(store: AppointmentStore, businessId: string) {
+  const services = await store.listServices(businessId);
+  const account = services.some((s) => s.depositAmount > 0)
+    ? await resolveBankAccount(store, businessId)
+    : null;
+  return services.map((service) => serviceView(service, account));
+}
+
+function serviceView(
+  service: ServiceRecord,
+  account: PeyBankAccountRecord | null | undefined,
+) {
+  const state = depositStateForAccount(account, service.depositAmount);
+  return {
+    ...service,
+    disabled: state.disabled,
+    disabledReason: state.disabled ? state.ownerReason : null,
+    disabledReasonCode: state.reasonCode,
+  };
+}
+
+async function singleServiceView(
+  store: AppointmentStore,
+  service: ServiceRecord,
+) {
+  const account =
+    service.depositAmount > 0
+      ? await resolveBankAccount(store, service.businessId)
+      : null;
+  return serviceView(service, account);
 }
 
 export function businessRoutes(app: FastifyInstance, store: AppointmentStore) {
@@ -80,6 +135,7 @@ export function businessRoutes(app: FastifyInstance, store: AppointmentStore) {
     const createdService = await store.createService({
       businessId: business.id,
       name: service.name,
+      description: "",
       durationMin: service.durationMin,
       depositAmount: service.depositAmount,
     });
@@ -136,11 +192,46 @@ export function businessRoutes(app: FastifyInstance, store: AppointmentStore) {
     },
   );
 
+  app.get(
+    "/businesses/:slug/services",
+    { preHandler: [requireAuth(store), requireBusinessOwner(store)] },
+    async (req) => {
+      const business = req.business!;
+      return { services: await servicesView(store, business.id) };
+    },
+  );
+
+  app.post(
+    "/businesses/:slug/services",
+    { preHandler: [requireAuth(store), requireBusinessOwner(store)] },
+    async (req, reply) => {
+      const parsed = createServiceSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: parsed.error.flatten() });
+      }
+      // Mutación autenticada: segunda barrera anti-CSRF además de SameSite.
+      if (!isOriginAllowed(req)) {
+        return reply.status(403).send({ error: "Origen no permitido" });
+      }
+      const business = req.business!;
+      const created = await store.createService({
+        businessId: business.id,
+        name: parsed.data.name,
+        description: parsed.data.description,
+        durationMin: parsed.data.durationMin,
+        depositAmount: parsed.data.depositAmount,
+      });
+      return reply
+        .status(201)
+        .send({ service: await singleServiceView(store, created) });
+    },
+  );
+
   app.patch(
     "/businesses/:slug/services/:serviceId",
     { preHandler: [requireAuth(store), requireBusinessOwner(store)] },
     async (req, reply) => {
-      const parsed = updateServiceDepositSchema.safeParse(req.body);
+      const parsed = updateServiceSchema.safeParse(req.body);
       if (!parsed.success) {
         return reply.status(400).send({ error: parsed.error.flatten() });
       }
@@ -154,10 +245,49 @@ export function businessRoutes(app: FastifyInstance, store: AppointmentStore) {
       if (!service || service.businessId !== business.id) {
         return reply.status(404).send({ error: "Servicio no encontrado" });
       }
-      const updated = await store.updateService(service.id, {
-        depositAmount: parsed.data.depositAmount,
-      });
-      return { service: updated };
+      const updated = await store.updateService(service.id, parsed.data);
+      if (!updated) {
+        return reply.status(404).send({ error: "Servicio no encontrado" });
+      }
+      return { service: await singleServiceView(store, updated) };
+    },
+  );
+
+  app.delete(
+    "/businesses/:slug/services/:serviceId",
+    { preHandler: [requireAuth(store), requireBusinessOwner(store)] },
+    async (req, reply) => {
+      // Mutación autenticada: segunda barrera anti-CSRF además de SameSite.
+      if (!isOriginAllowed(req)) {
+        return reply.status(403).send({ error: "Origen no permitido" });
+      }
+      const business = req.business!;
+      const { serviceId } = req.params as { slug: string; serviceId: string };
+      const service = await store.getService(serviceId);
+      if (!service || service.businessId !== business.id) {
+        return reply.status(404).send({ error: "Servicio no encontrado" });
+      }
+      // Borrar los eventos de Google de las citas del servicio ANTES
+      // de borrar la base, best effort como al borrar el negocio: si
+      // Google falla, el servicio se borra igual.
+      const appointments = (
+        await store.listAppointmentsByBusiness(business.id)
+      ).filter((a) => a.serviceId === service.id);
+      const google = googleCtxForBusiness(store, business);
+      if (google) {
+        for (const appt of appointments) {
+          if (!appt.googleEventId) continue;
+          try {
+            await deleteEvent(google.accessToken, google.calendarId, appt.googleEventId, {
+              refreshAccessToken: google.refreshAccessToken,
+            });
+          } catch {
+            // Evento ya borrado o Google no responde: se sigue con el resto.
+          }
+        }
+      }
+      await store.deleteService(service.id);
+      return { deleted: true };
     },
   );
 

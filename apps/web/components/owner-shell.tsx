@@ -93,6 +93,16 @@ const ICONS = {
       }
     />
   ),
+  servicios: (
+    <Icon
+      d={
+        <>
+          <path d="M4 4h7.5L20 12.5a2 2 0 0 1 0 2.8l-4.7 4.7a2 2 0 0 1-2.8 0L4 11.5Z" />
+          <circle cx="8.5" cy="8.5" r="1.6" />
+        </>
+      }
+    />
+  ),
   negocio: (
     <Icon
       d={
@@ -259,6 +269,12 @@ export default function OwnerShell({ children }: { children: ReactNode }) {
             active: pathname === `/negocio/${slug}/cita`,
           },
           {
+            href: `/negocio/${slug}/servicios`,
+            label: "Servicios",
+            icon: ICONS.servicios,
+            active: pathname === `/negocio/${slug}/servicios`,
+          },
+          {
             href: `/negocio/${slug}/ajustes`,
             label: "Gestionar negocio",
             icon: ICONS.negocio,
@@ -342,9 +358,13 @@ export default function OwnerShell({ children }: { children: ReactNode }) {
                     const next = e.target.value;
                     const section = pathname.endsWith("/cita")
                       ? `/negocio/${next}/cita`
-                      : pathname.endsWith("/ajustes") && pathname.startsWith("/negocio/")
-                        ? `/negocio/${next}/ajustes`
-                        : `/dashboard?slug=${next}`;
+                      : pathname.endsWith("/servicios") &&
+                          pathname.startsWith("/negocio/")
+                        ? `/negocio/${next}/servicios`
+                        : pathname.endsWith("/ajustes") &&
+                            pathname.startsWith("/negocio/")
+                          ? `/negocio/${next}/ajustes`
+                          : `/dashboard?slug=${next}`;
                     setSelectedSlug(next);
                     setDrawerOpen(false);
                     router.push(section);

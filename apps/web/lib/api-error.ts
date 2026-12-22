@@ -28,6 +28,7 @@ const FIELD_LABELS: Record<string, string> = {
   serviceId: "servicio",
   source: "origen",
   name: "nombre",
+  description: "descripción",
   slug: "slug",
   agendaVisibility: "visibilidad",
   durationMin: "duración",

@@ -76,6 +76,7 @@ export async function claimDemoBusiness(
       id: "svc-corte-barba",
       businessId: business.id,
       name: "Corte + barba",
+      description: "",
       durationMin: 60,
       depositAmount: Number(process.env.DEMO_DEPOSIT_MXN ?? 50),
     });

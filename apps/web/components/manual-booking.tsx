@@ -23,6 +23,7 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 interface Service {
   id: string;
   name: string;
+  description?: string;
   durationMin: number;
   depositAmount: number;
 }
@@ -160,6 +161,7 @@ export default function ManualBooking({
                 : "sin anticipo, el cliente confirma con el botón del link"}
           </p>
         )}
+        {service?.description && <p>{service.description}</p>}
         {serviceDisabled && (
           <p className={styles.notice}>
             Este servicio está deshabilitado porque {disabledReason ?? "no se puede cobrar el anticipo"}.
