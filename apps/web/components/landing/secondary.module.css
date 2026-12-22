@@ -465,6 +465,25 @@ select.input {
   color: #4c5230;
 }
 
+/* Tarjeta de alerta hasta arriba en Resumen: servicios deshabilitados
+   por no poder cobrar su anticipo. Mismo respiro que .card, con el
+   fondo cálido de .notice y el acento marcando que pide acción. */
+.alertCard {
+  background: var(--apt-surface);
+  border-color: var(--apt-accent);
+}
+
+.alertCard ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--apt-text-body);
+}
+
 /* Caja de reclamo en /confirmar: guardar la cita manual en la cuenta
    del cliente. Mismo fondo y borde que .notice, con espacio propio. */
 .claimBox {
