@@ -411,7 +411,8 @@ function ServiciosContent() {
                     ? `No se puede reservar: ${service.disabledReason}.`
                     : ""}
                   </b>
-                  <br />
+                </span>
+                <span className={styles.serviceMeta}>
                   {service.durationMin} min ·{" "}
                   {service.depositAmount > 0
                     ? `$${service.depositAmount} de anticipo`
