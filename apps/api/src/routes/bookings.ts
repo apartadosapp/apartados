@@ -1,4 +1,6 @@
-// POST /bookings — crea la cita en espera (hold).
+// POST /bookings — crea la cita: en espera (hold) si el negocio cobra
+// anticipo, o confirmada directo si no tiene cuenta de pagos activa
+// (reserva sin adelanto, services/deposit.ts).
 // source=customer: autoservicio, hold 10 min. source=business: flujo
 // manual por WhatsApp (el negocio pone los datos del cliente), hold 60
 // min. En agenda privada solo el negocio puede crear citas (403 si no).
@@ -13,6 +15,7 @@ import { GoogleAuthExpiredError } from "@apartados/google-calendar";
 import { createHold, type GoogleCtx } from "../services/hold";
 import { googleCtxForBusiness } from "../services/google-auth";
 import { syncPendingAppointmentsToCalendar } from "../services/calendar-sync";
+import { businessRequiresDeposit } from "../services/deposit";
 import { blockedEndAt, scheduleError, scheduleOf } from "../services/schedule";
 import { isOriginAllowed, requireAuth, resolveOptionalAuth } from "../middleware/auth";
 import type { AppointmentStore } from "../store";
@@ -65,6 +68,15 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
     if (fueraDeHorario) {
       return reply.status(400).send({ error: fueraDeHorario });
     }
+    // Modo de anticipo: solo se aparta en espera de pago si el negocio
+    // tiene cuenta de pagos activa. Sin ella, la cita se confirma
+    // directo y el cliente no paga nada por adelantado. Aplica igual a
+    // la reserva pública y a la cita manual del negocio.
+    const requiresDeposit = await businessRequiresDeposit(
+      store,
+      business.id,
+      service.depositAmount,
+    );
     const google = googleCtxForBusiness(store, business);
     const holdWith = (ctx: GoogleCtx | null) =>
       createHold({
@@ -86,6 +98,7 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
         // ahí el dueño aparta para otro.
         customerUserId: source === "customer" ? (req.user?.id ?? null) : null,
         holdMinutes: source === "business" ? 60 : 10,
+        confirmDirectly: !requiresDeposit,
       });
     try {
       let appointment;
@@ -114,7 +127,9 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
           req.log.warn({ err }, "No se pudieron sincronizar las citas pendientes a Calendar");
         }
       }
-      return reply.status(201).send({ appointment });
+      // requiresDeposit le dice a la web si sigue el pago con QR o si
+      // la cita ya quedó confirmada sin adelanto.
+      return reply.status(201).send({ appointment, requiresDeposit });
     } catch (err) {
       if ((err as Error).message === "SLOT_TAKEN") {
         return reply.status(409).send({ error: "Esa hora ya está ocupada, elige otra" });
@@ -128,8 +143,19 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
     if (!appointment) return reply.status(404).send({ error: "Cita no encontrada" });
     const business = await store.getBusiness(appointment.businessId);
     const service = await store.getService(appointment.serviceId);
+    // ¿Esta cita espera un anticipo? Solo un hold de un negocio con
+    // cuenta activa. Una cita confirmada sin adelanto trae
+    // depositAmount 0 y la web lo muestra como "sin anticipo".
+    const requiresDeposit =
+      appointment.status === "hold" &&
+      (await businessRequiresDeposit(
+        store,
+        appointment.businessId,
+        appointment.depositAmount,
+      ));
     return {
       appointment,
+      requiresDeposit,
       business: business
         ? {
             id: business.id,
@@ -153,7 +179,9 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
   // cuenta (lealtad: historial y progreso). La cita manual del negocio
   // (source=business, flujo por WhatsApp) nace sin cuenta; aquí se
   // reclama. Opcional, nunca obligatorio para pagar.
-  // Reglas: sesión obligatoria; solo en hold; si ya tiene dueño distinto
+  // Reglas: sesión obligatoria; en hold o ya confirmada (la cita manual
+  // sin adelanto nace confirmada y el cliente igual debe poder guardarla
+  // en su cuenta); si ya tiene dueño distinto
   // → 409; si el teléfono de la cita no coincide con el que confirma el
   // cliente → 409 ("esta cita es de otro número"); reclamar la propia
   // cita dos veces es idempotente. El dueño del negocio no puede
@@ -164,7 +192,7 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
     async (req, reply) => {
       const appointment = await store.getAppointment((req.params as { id: string }).id);
       if (!appointment) return reply.status(404).send({ error: "Cita no encontrada" });
-      if (appointment.status !== "hold") {
+      if (appointment.status !== "hold" && appointment.status !== "confirmed") {
         return reply.status(409).send({
           error: `La cita ya está ${appointment.status}, ya no se puede guardar en tu cuenta`,
         });

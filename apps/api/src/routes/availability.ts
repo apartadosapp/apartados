@@ -17,6 +17,7 @@ import { resolveOptionalAuth } from "../middleware/auth";
 import { makeRefreshAccessToken } from "../services/google-auth";
 import { appointmentBlocksSlot } from "../services/hold";
 import { periodStarts, scheduleOf } from "../services/schedule";
+import { businessRequiresDeposit } from "../services/deposit";
 import type { AppointmentStore } from "../store";
 
 export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore) {
@@ -40,6 +41,14 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
     const services = await store.listServices(business.id);
     if (services.length === 0) return reply.status(404).send({ error: "Sin servicios" });
     const service = services[0];
+    // Modo de anticipo (services/deposit.ts): la página pública y la
+    // cita manual muestran "anticipo $X" solo si el negocio tiene
+    // cuenta de pagos activa; si no, la reserva es sin adelanto.
+    const requiresDeposit = await businessRequiresDeposit(
+      store,
+      business.id,
+      service.depositAmount,
+    );
 
     // Inicios posibles según el horario configurado. Un hueco apartado
     // (hold vigente o confirmado) deja de ofrecerse como libre;
@@ -61,6 +70,7 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
         service,
         date,
         google: "not-configured",
+        requiresDeposit,
         slots: freeByStored.map((c) => c.startAt),
       };
     }
@@ -98,6 +108,7 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
       service,
       date,
       google: "connected",
+      requiresDeposit,
       slots: free.map((c) => c.startAt),
     };
   });

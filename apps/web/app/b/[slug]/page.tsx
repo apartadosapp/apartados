@@ -1,4 +1,6 @@
-// Página pública de reserva: servicio -> hora -> pago.
+// Página pública de reserva: servicio -> hora -> pago, o confirmación
+// directa sin adelanto si el negocio no tiene cuenta de pagos activa
+// (la API lo dice en /availability como requiresDeposit).
 // La web NUNCA toca Pey ni Google directo: solo llama a apps/api.
 // Si la agenda es privada, no muestra disponibilidad ni formulario:
 // solo el negocio puede apartar huecos (desde /negocio/[slug]) y mandar
@@ -55,6 +57,9 @@ export default function BookingPage() {
   const [service, setService] = useState<Service | null>(null);
   const [slots, setSlots] = useState<string[]>([]);
   const [google, setGoogle] = useState("");
+  // Modo de anticipo del negocio: con cuenta de pagos activa se paga
+  // anticipo con QR; sin ella, la reserva se confirma sin adelanto.
+  const [requiresDeposit, setRequiresDeposit] = useState(true);
   const [name, setName] = useState("");
   // Teléfono con código de país (issue #45): +52 por defecto, el
   // número nacional a 10 dígitos; se guarda en formato internacional.
@@ -123,6 +128,7 @@ export default function BookingPage() {
         setService(d.service ?? null);
         setSlots(d.slots ?? []);
         setGoogle(d.google ?? "");
+        setRequiresDeposit(d.requiresDeposit ?? true);
         if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
       })
       .catch(() => setError("No se pudo contactar a la API (¿corre en :3001?)"));
@@ -167,8 +173,10 @@ export default function BookingPage() {
         return;
       }
       setAppointment(pData.appointment);
-      setStatus("hold");
+      setStatus(pData.appointment?.status ?? "hold");
       setReward(pData.reward ?? null);
+      // Sin adelanto: la API confirmó directo y no hay QR que mostrar.
+      if (pData.appointment?.status === "confirmed") return;
       // Si Pey no devolvió un payload legible, no se inventa un QR con el
       // JSON crudo (un banco no lo podría cobrar): se muestra el error y
       // queda el botón de reintento.
@@ -217,8 +225,10 @@ export default function BookingPage() {
     }
     // La hora ya está apartada: guardarla ANTES de pedir el QR para que
     // se vea mientras Pey tarda, y para que sobreviva si el QR falla.
+    // Sin adelanto la cita ya viene confirmada y no se pide ningún QR.
     setAppointment(bData.appointment);
-    setStatus("hold");
+    setStatus(bData.appointment.status);
+    if (bData.appointment.status === "confirmed") return;
     await requestQr(bData.appointment.id, testAmount);
   }
 
@@ -250,7 +260,7 @@ export default function BookingPage() {
             <h1 className={styles.cardTitle}>Reserva — {business.name}</h1>
             <p>
               Esta agenda es privada. Para apartar tu cita, contacta directamente al
-              negocio por WhatsApp o teléfono y te mandarán tu link de confirmación y pago.
+              negocio por WhatsApp o teléfono y te mandarán tu link de confirmación.
             </p>
           </div>
         </div>
@@ -265,7 +275,10 @@ export default function BookingPage() {
           <h1 className={styles.appTitle}>Reserva — {slug}</h1>
           {service && (
             <p className={styles.appSubtitle}>
-              {service.name} · {service.durationMin} min · anticipo ${service.depositAmount} MXN
+              {service.name} · {service.durationMin} min ·{" "}
+              {requiresDeposit
+                ? `anticipo $${service.depositAmount} MXN`
+                : "sin anticipo, no pagas nada por adelantado"}
               {google === "not-configured" && " · (Google Calendar aún no conectado: huecos sin filtrar)"}
             </p>
           )}
@@ -337,8 +350,14 @@ export default function BookingPage() {
                   : "Tu hora está apartada"}
             </h2>
             <p>
-              {formatCitaFecha(appointment.startAt)} · anticipo ${appointment.depositAmount} MXN
+              {formatCitaFecha(appointment.startAt)} ·{" "}
+              {appointment.depositAmount > 0
+                ? `anticipo $${appointment.depositAmount} MXN`
+                : "sin anticipo"}
             </p>
+            {status === "confirmed" && appointment.depositAmount === 0 && (
+              <p>Tu cita quedó confirmada sin adelanto: no pagaste nada por adelantado.</p>
+            )}
             {reward && (
               <p className={`${styles.notice} ${styles.noticeOk}`}>
                 Recompensa aplicada: {reward.percent}% de descuento — pagas $
@@ -367,7 +386,7 @@ export default function BookingPage() {
                 <p>Escanea el QR con tu app bancaria (CoDi). Tienes 10 minutos.</p>
               </>
             )}
-            {status === "hold" && (
+            {(status === "hold" || status === "confirmed") && (
               <p>
                 <a
                   className={styles.btnLink}

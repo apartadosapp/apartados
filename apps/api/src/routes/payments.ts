@@ -20,6 +20,12 @@
 // descuento queda guardado en la cita para que el webhook registre la
 // redemption al confirmar.
 //
+// Sin adelanto: si el negocio no tiene cuenta de pagos activa, no hay
+// QR que generar. Un hold que haya nacido antes de este modo (o con la
+// cuenta aún en validación) se confirma directo aquí, sin pago y sin
+// quemar la recompensa de lealtad: el descuento de anticipo no aplica
+// cuando no hay anticipo.
+//
 // Citas reclamables: si el que paga trae sesión de cliente y la cita
 // aún no tiene cuenta, se vincula aquí (mismo efecto que el botón de
 // reclamo de /confirmar, sin pedir el teléfono de nuevo: el link de la
@@ -30,6 +36,11 @@ import type { FastifyInstance } from "fastify";
 import { createPeyQr, extractQrPayload, PeyTimeoutError } from "@apartados/pey";
 import { createChargeSchema } from "@apartados/shared";
 import { getApplicableReward } from "../services/loyalty";
+import { businessRequiresDeposit } from "../services/deposit";
+import { confirmAppointment } from "../services/confirm";
+import { googleCtxForBusiness } from "../services/google-auth";
+import { syncPendingAppointmentsToCalendar } from "../services/calendar-sync";
+import { GoogleAuthExpiredError } from "@apartados/google-calendar";
 import { resolveOptionalAuth } from "../middleware/auth";
 import type { AppointmentStore } from "../store";
 
@@ -57,6 +68,65 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
         });
         if (linked) appointment = linked;
       }
+    }
+    // Sin cuenta de pagos activa no hay anticipo que cobrar: la cita
+    // se confirma directo. El monto explícito de prueba tampoco crea
+    // QR en este modo; el QR vuelve cuando la cuenta esté activa.
+    const requiresDeposit = await businessRequiresDeposit(
+      store,
+      appointment.businessId,
+      appointment.depositAmount,
+    );
+    if (!requiresDeposit) {
+      const business = await store.getBusiness(appointment.businessId);
+      const service = await store.getService(appointment.serviceId);
+      const google = business ? googleCtxForBusiness(store, business) : null;
+      let confirmed;
+      try {
+        confirmed = await confirmAppointment({
+          store,
+          google,
+          appointment,
+          serviceName: service?.name ?? "Servicio",
+          transactionId: "",
+          depositPaid: false,
+        });
+      } catch (err) {
+        // Token de Google caducado: la cita se confirma igual en base
+        // de datos y su evento se sincroniza al reconectar Calendar
+        // (issue #69), igual que en el webhook de pago.
+        if (!(err instanceof GoogleAuthExpiredError)) throw err;
+        req.log.warn(
+          `Cita ${appointment.id} confirmada sin anticipo pero el calendario no se pudo actualizar (token caducado, negocio ${business?.slug} debe reconectar)`,
+        );
+        confirmed = await store.updateAppointment(appointment.id, {
+          status: "confirmed",
+          transactionId: "",
+        });
+      }
+      // depositAmount en 0: nadie pagó nada por adelantado, y así lo
+      // muestran la web, el historial y el evento de Calendar. La
+      // recompensa de lealtad no se registra: sigue disponible para
+      // cuando el negocio sí cobre anticipo.
+      const zeroed = confirmed
+        ? await store.updateAppointment(confirmed.id, { depositAmount: 0 })
+        : undefined;
+      if (google && business) {
+        try {
+          await syncPendingAppointmentsToCalendar({ store, google, business });
+        } catch (err) {
+          req.log.warn({ err }, "No se pudieron sincronizar las citas pendientes a Calendar");
+        }
+      }
+      const bankAccount = await store.getBankAccount(appointment.businessId);
+      return reply.status(200).send({
+        appointment: zeroed ?? confirmed,
+        qr: null,
+        qrPayload: null,
+        reward: null,
+        requiresDeposit: false,
+        bankAccountStatus: bankAccount ? "pending" : "none",
+      });
     }
     // Recompensa de lealtad: solo si el monto no viene explícito y la
     // cita es de un cliente con recompensa aplicable. El monto explícito
@@ -92,11 +162,10 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
     }
-    // Cuenta de pagos del negocio (CoDi): si tiene una cuenta ACTIVE, el
-    // QR se crea con su bankAccountId y el anticipo cae directo en su
-    // cuenta, sin pasar por Apartados. Sin cuenta (o en validación), el
-    // QR se crea como hoy —con la cuenta ligada a la API key— y la
-    // respuesta lo marca como pendiente para que el dashboard avise.
+    // Cuenta de pagos del negocio (CoDi): aquí la cuenta ya está ACTIVE
+    // (sin ella la cita se confirmó directo arriba), así que el QR se
+    // crea con su bankAccountId y el anticipo cae directo en su cuenta,
+    // sin pasar por Apartados.
     const bankAccount = await store.getBankAccount(appointment.businessId);
     const bankAccountActive = bankAccount?.status === "ACTIVE";
     let qr;
@@ -157,8 +226,8 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
       qrPayload: extractQrPayload(qr),
       // Recompensa aplicada (lealtad v1): la web la muestra junto al QR.
       reward,
-      // "active" = el anticipo cae en la cuenta del negocio; "pending" =
-      // cae en la cuenta de Apartados hasta que el negocio conecte su CLABE.
+      // El anticipo cae directo en la cuenta del negocio.
+      requiresDeposit: true,
       bankAccountStatus: bankAccountActive ? "active" : "pending",
     });
   });

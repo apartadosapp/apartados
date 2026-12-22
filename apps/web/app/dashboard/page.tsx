@@ -122,8 +122,8 @@ function DashboardContent() {
                 </>
               ) : (
                 <>
-                  <span className={styles.chip}>Sin conectar</span>: los anticipos se cobran con la cuenta de
-                  Apartados —{" "}
+                  <span className={styles.chip}>Sin conectar</span>: tus reservas se confirman sin
+                  anticipo —{" "}
                   <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>conectar mi CLABE</Link>
                 </>
               )}
