@@ -33,6 +33,7 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 interface Service {
   id: string;
   name: string;
+  description?: string;
   durationMin: number;
   depositAmount: number;
 }
@@ -300,6 +301,9 @@ export default function BookingPage() {
                   : "sin anticipo, no pagas nada por adelantado"}
               {google === "not-configured" && " · (Google Calendar aún no conectado: huecos sin filtrar)"}
             </p>
+          )}
+          {service?.description && (
+            <p className={styles.appSubtitle}>{service.description}</p>
           )}
         </div>
         {serviceDisabled ? (

@@ -314,6 +314,7 @@ test("otro servicio habilitado sigue reservable aunque uno esté deshabilitado",
   const free = await store.createService({
     businessId: BUSINESS_ID,
     name: "Consulta",
+    description: "",
     durationMin: 60,
     depositAmount: 0,
   });

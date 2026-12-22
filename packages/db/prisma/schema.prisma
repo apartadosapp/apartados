@@ -89,6 +89,9 @@ model Service {
   businessId     String
   business       Business      @relation(fields: [businessId], references: [id])
   name           String
+  // Descripción corta para el cliente (página pública de reserva).
+  // Vacía = no se muestra nada; los servicios existentes nacen así.
+  description    String        @default("")
   durationMin    Int
   depositAmount  Int           // MXN, p. ej. 50 para la demo
   appointments   Appointment[]

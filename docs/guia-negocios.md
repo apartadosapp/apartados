@@ -101,6 +101,16 @@ cuenta. No hay un plazo oficial de validación: la página dice
 
 ## 6. Editar y eliminar
 
+- **Servicios**: en la sección "Servicios" del dashboard, cada servicio
+  es una tarjeta. Tócala para editar nombre, descripción, duración y
+  anticipo, con Guardar y Cancelar abajo. La descripción se muestra en
+  tu página pública de reserva. El botón de tres puntos de cada tarjeta
+  trae la edición rápida (solo nombre y descripción) y Borrar; borrar un
+  servicio también borra sus citas. Con "Agregar servicio" creas uno
+  nuevo. Un anticipo de $0 significa sin anticipo: el cliente confirma
+  su cita con un botón y no paga nada por adelantado. Si un servicio
+  sale como **Deshabilitado**, tiene anticipo pero tu cuenta de pagos
+  aún no puede cobrarlo y nadie puede reservarlo (ver §1).
 - **Editar el nombre** del negocio: en `/negocio/[slug]`, sección "Datos
   del negocio". El slug no se puede cambiar: rompería tus links.
 - **Horario de servicio**: en la misma página, sección "Horario de

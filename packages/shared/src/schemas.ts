@@ -120,6 +120,46 @@ export const updateServiceDepositSchema = z.object({
   depositAmount: z.number().int().min(0).max(100000),
 });
 
+// Servicios del negocio (página Servicios del dashboard):
+// POST /businesses/:slug/services crea uno y PATCH
+// /businesses/:slug/services/:serviceId lo edita. La descripción es
+// opcional y se muestra en la página pública de reserva; vacía = no
+// se muestra. El anticipo en $0 significa «sin anticipo»: la cita se
+// confirma con el botón del cliente.
+const serviceNameSchema = z.string().trim().min(1).max(100);
+const serviceDescriptionSchema = z.string().trim().max(500);
+const serviceDurationSchema = z.number().int().min(1).max(480);
+const serviceDepositSchema = z.number().int().min(0).max(100000);
+
+export const createServiceSchema = z.object({
+  name: serviceNameSchema,
+  description: serviceDescriptionSchema.optional().default(""),
+  durationMin: serviceDurationSchema,
+  depositAmount: serviceDepositSchema,
+});
+
+// Edición parcial: todos los campos opcionales, pero al menos uno
+// debe venir. Cubre la edición completa de la tarjeta expandida, la
+// edición rápida (solo nombre y descripción) y el uso anterior de
+// solo anticipo desde la alerta de Resumen.
+export const updateServiceSchema = z
+  .object({
+    name: serviceNameSchema.optional(),
+    description: serviceDescriptionSchema.optional(),
+    durationMin: serviceDurationSchema.optional(),
+    depositAmount: serviceDepositSchema.optional(),
+  })
+  .refine(
+    (d) =>
+      d.name !== undefined ||
+      d.description !== undefined ||
+      d.durationMin !== undefined ||
+      d.depositAmount !== undefined,
+    {
+      message: "Nada que actualizar",
+    },
+  );
+
 export const createChargeSchema = z.object({
   amount: z.number().positive(),
   concept: z.string(),

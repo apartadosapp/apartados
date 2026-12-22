@@ -75,6 +75,7 @@ Aplicación Next.js (App Router). Rutas:
 | `/confirmar/[appointmentId]` | Confirmación de una cita (link que se comparte por WhatsApp); ahí se reclama la cita a una cuenta |
 | `/dashboard` | Resumen del dueño, con sidebar y selector rápido de negocios (issue #49) |
 | `/negocio/[slug]/cita` | Generar cita manual para un cliente |
+| `/negocio/[slug]/servicios` | Servicios del negocio: tarjeta expandible por servicio (crear, editar, edición rápida, borrar) |
 | `/negocio/[slug]/ajustes` | Gestionar negocio: datos, visibilidad público/privado, horario, cuenta de pagos, Fidelidad |
 | `/dashboard/ajustes` | Ajustes: cuenta y gestión de negocios |
 | `/negocio/[slug]` | Ruta vieja: redirige a `/cita` (o a `/ajustes` al volver de Google Calendar) |
@@ -115,7 +116,7 @@ Punto de entrada: `apps/api/src/index.ts`.
 | `auth.ts` | `GET /auth/google` (login, con `mode=client\|owner` en el estado firmado), `GET /auth/google/callback`, `GET /auth/me`, `PATCH /auth/me` (teléfono del cliente), `POST /auth/logout` |
 | `availability.ts` | `GET /availability?slug&date` |
 | `bookings.ts` | `POST /bookings`, `GET /appointments/:id`, `POST /appointments/:id/claim` |
-| `businesses.ts` | `GET /businesses/:slug`, `POST /businesses`, `PATCH /businesses/:slug`, `DELETE /businesses/:slug` |
+| `businesses.ts` | `GET /businesses/:slug`, `POST /businesses`, `PATCH /businesses/:slug`, `DELETE /businesses/:slug`, y servicios del dueño: `GET`/`POST /businesses/:slug/services`, `PATCH`/`DELETE /businesses/:slug/services/:serviceId` |
 | `bank-accounts.ts` | `POST /businesses/:slug/bank-account`, `GET /businesses/:slug/bank-account` |
 | `payments.ts` | `POST /payments` |
 | `loyalty.ts` | `GET /businesses/:slug/campaign`, `POST /businesses/:slug/campaign` |
