@@ -111,6 +111,45 @@ function DashboardContent() {
   return (
     <>
       <div className={styles.app}>
+        {active && active.disabledServices.length > 0 && (
+          <section
+            className={`${styles.card} ${styles.alertCard}`}
+            role="alert"
+          >
+            <h2 className={styles.cardTitle}>
+              {active.disabledServices.length === 1
+                ? "Un servicio está deshabilitado"
+                : `${active.disabledServices.length} servicios están deshabilitados`}
+            </h2>
+            <p>
+              Nadie puede reservarlos hasta resolverlo: un servicio con
+              anticipo no se confirma sin cobrarlo.
+            </p>
+            <ul>
+              {active.disabledServices.map((s) => (
+                <li key={s.id}>
+                  <strong>{s.name}</strong> (anticipo ${s.depositAmount}{" "}
+                  MXN): {s.reason}.{" "}
+                  <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>
+                    Conectar o activar mi cuenta de pagos
+                  </Link>{" "}
+                  o{" "}
+                  <button
+                    type="button"
+                    className={styles.btnGhost}
+                    onClick={() => removeDeposit(active.slug, s.id)}
+                    disabled={removingDepositId === s.id}
+                  >
+                    {removingDepositId === s.id
+                      ? "Quitando anticipo…"
+                      : "quitar el anticipo de este servicio"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {alertError && <p className={styles.error}>{alertError}</p>}
+          </section>
+        )}
         <h1 className={styles.appTitle}>Hola, {me.user.name ?? me.user.email}</h1>
         {!active && (
           <section className={styles.card}>
@@ -166,41 +205,6 @@ function DashboardContent() {
                 </>
               )}
             </p>
-            {active.disabledServices.length > 0 && (
-              <div className={styles.notice} role="alert">
-                <p>
-                  <strong>
-                    {active.disabledServices.length === 1
-                      ? "Un servicio está deshabilitado"
-                      : `${active.disabledServices.length} servicios están deshabilitados`}
-                  </strong>{" "}
-                  y nadie puede reservarlos:
-                </p>
-                <ul>
-                  {active.disabledServices.map((s) => (
-                    <li key={s.id}>
-                      <strong>{s.name}</strong> (anticipo ${s.depositAmount}{" "}
-                      MXN): {s.reason}.{" "}
-                      <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>
-                        Conectar o activar mi cuenta de pagos
-                      </Link>{" "}
-                      o{" "}
-                      <button
-                        type="button"
-                        className={styles.btnGhost}
-                        onClick={() => removeDeposit(active.slug, s.id)}
-                        disabled={removingDepositId === s.id}
-                      >
-                        {removingDepositId === s.id
-                          ? "Quitando anticipo…"
-                          : "quitar el anticipo de este servicio"}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {alertError && <p className={styles.error}>{alertError}</p>}
-              </div>
-            )}
             <div className={styles.btnRow}>
               <Link
                 className={`${styles.btnLink} ${styles.btnLinkAccent}`}
