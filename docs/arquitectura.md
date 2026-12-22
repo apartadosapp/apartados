@@ -114,7 +114,7 @@ Punto de entrada: `apps/api/src/index.ts`.
 | Módulo | Endpoints principales |
 | --- | --- |
 | `auth.ts` | `GET /auth/google` (login, con `mode=client\|owner` en el estado firmado), `GET /auth/google/callback`, `GET /auth/me`, `PATCH /auth/me` (teléfono del cliente), `POST /auth/logout` |
-| `availability.ts` | `GET /availability?slug&date` |
+| `availability.ts` | `GET /availability?slug&date&serviceId?` |
 | `bookings.ts` | `POST /bookings`, `GET /appointments/:id`, `POST /appointments/:id/claim` |
 | `businesses.ts` | `GET /businesses/:slug`, `POST /businesses`, `PATCH /businesses/:slug`, `DELETE /businesses/:slug`, y servicios del dueño: `GET`/`POST /businesses/:slug/services`, `PATCH`/`DELETE /businesses/:slug/services/:serviceId` |
 | `bank-accounts.ts` | `POST /businesses/:slug/bank-account`, `GET /businesses/:slug/bank-account` |

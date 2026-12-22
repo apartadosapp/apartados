@@ -47,9 +47,14 @@ todavía no tiene dueño asignado: entra con Google y vuelve a intentar.
 
 ## 3. Citas manuales por WhatsApp
 
-En `/negocio/[slug]`, sección "Apartar cita": elige la fecha y el hueco,
-pon el nombre y el teléfono del cliente, y aparta. La hora queda
-**apartada 60 minutos** (la reserva del cliente desde la web dura 10).
+En la sección "Generar cita" del dashboard: elige el servicio, la
+fecha y el hueco, pon el nombre y el teléfono del cliente, y aparta.
+Los huecos se calculan con la duración del servicio elegido; un
+servicio deshabilitado (anticipo sin forma de cobrarlo) sale marcado
+en el selector y no se puede elegir. También puedes llegar con el
+servicio ya elegido desde el botón de generar cita de su tarjeta en
+la sección "Servicios". La hora queda **apartada 60 minutos** (la
+reserva del cliente desde la web dura 10).
 
 Al apartar, la página te da el link `/confirmar/[id]`: mándaselo al
 cliente por WhatsApp. Ahí el cliente ve su cita y toca pagar para que se
@@ -107,7 +112,9 @@ cuenta. No hay un plazo oficial de validación: la página dice
   tu página pública de reserva. El botón de tres puntos de cada tarjeta
   trae la edición rápida (solo nombre y descripción) y Borrar; borrar un
   servicio también borra sus citas. Con "Agregar servicio" creas uno
-  nuevo. Un anticipo de $0 significa sin anticipo: el cliente confirma
+  nuevo. El botón de calendario de cada tarjeta lleva a "Generar cita"
+  con ese servicio ya seleccionado; si el servicio está deshabilitado,
+  ese botón también va deshabilitado. Un anticipo de $0 significa sin anticipo: el cliente confirma
   su cita con un botón y no paga nada por adelantado. Si un servicio
   sale como **Deshabilitado**, tiene anticipo pero tu cuenta de pagos
   aún no puede cobrarlo y nadie puede reservarlo (ver §1).
