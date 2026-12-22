@@ -7,7 +7,18 @@
 // Si Google aún no está conectado (google = null), la cita se aparta
 // solo en base de datos y googleEventId queda null: así el sábado puede
 // avanzar el flujo de Pey aunque el OAuth de Google se atore.
-import { getFreeBusy, overlaps, createHoldEvent, type RefreshAccessToken } from "@apartados/google-calendar";
+//
+// Sin anticipo (confirmDirectly, services/deposit.ts): el negocio no
+// tiene cuenta de pagos activa y la cita nace confirmada, sin hold de
+// pago ni QR. El evento de Google nace confirmado (no "en espera") y
+// la cita guarda depositAmount 0: nadie pagó nada por adelantado.
+import {
+  getFreeBusy,
+  overlaps,
+  createConfirmedEvent,
+  createHoldEvent,
+  type RefreshAccessToken,
+} from "@apartados/google-calendar";
 import type { AppointmentRecord, AppointmentStore } from "../store";
 
 export interface GoogleCtx {
@@ -77,6 +88,11 @@ export async function createHold(input: {
   // lleva: esa cita se reclama después en /confirmar.
   customerUserId?: string | null;
   holdMinutes?: number;
+  // Reserva sin adelanto: la cita se confirma al crearla, sin esperar
+  // pago. depositAmount se guarda en 0 aunque el servicio tenga un
+  // anticipo configurado: ese anticipo solo se cobra cuando el negocio
+  // tiene cuenta de pagos activa.
+  confirmDirectly?: boolean;
 }): Promise<AppointmentRecord> {
   const start = new Date(input.startAt);
   const end = new Date(start.getTime() + input.durationMin * 60_000);
@@ -112,33 +128,46 @@ export async function createHold(input: {
     if (overlaps(busy, startAt, blockedEndAt)) {
       throw new Error("SLOT_TAKEN");
     }
-    googleEventId = await createHoldEvent(
-      input.google.accessToken,
-      input.google.calendarId,
-      {
-        startAt,
-        // El evento cubre los periodos apartados, no solo la duración
-        // real: el calendario del dueño refleja lo que quedó bloqueado
-        // y el freeBusy posterior coincide con la disponibilidad.
-        endAt: blockedEndAt,
-        serviceName: input.serviceName,
-        customerName: input.customerName,
-        customerPhone: input.customerPhone,
-      },
-      { refreshAccessToken: input.google.refreshAccessToken },
-    );
+    const eventInput = {
+      startAt,
+      // El evento cubre los periodos apartados, no solo la duración
+      // real: el calendario del dueño refleja lo que quedó bloqueado
+      // y el freeBusy posterior coincide con la disponibilidad.
+      endAt: blockedEndAt,
+      serviceName: input.serviceName,
+      customerName: input.customerName,
+      customerPhone: input.customerPhone,
+    };
+    googleEventId = input.confirmDirectly
+      ? await createConfirmedEvent(
+          input.google.accessToken,
+          input.google.calendarId,
+          // $0 = sin anticipo: la descripción del evento lo dice tal
+          // cual, no inventa un pago que no existió.
+          { ...eventInput, depositAmount: 0 },
+          { refreshAccessToken: input.google.refreshAccessToken },
+        )
+      : await createHoldEvent(
+          input.google.accessToken,
+          input.google.calendarId,
+          eventInput,
+          { refreshAccessToken: input.google.refreshAccessToken },
+        );
   }
 
-  const expiresAt = new Date(
-    Date.now() + (input.holdMinutes ?? 10) * 60_000,
-  ).toISOString();
+  // Sin adelanto no hay hold que vencer: expiresAt queda en el fin de
+  // la cita solo porque la columna es obligatoria; release-expired
+  // únicamente libera citas en hold.
+  const expiresAt = input.confirmDirectly
+    ? endAt
+    : new Date(Date.now() + (input.holdMinutes ?? 10) * 60_000).toISOString();
   return await input.store.createAppointment({
     businessId: input.businessId,
     serviceId: input.serviceId,
     startAt,
     endAt,
-    status: "hold",
-    depositAmount: input.depositAmount,
+    status: input.confirmDirectly ? "confirmed" : "hold",
+    depositAmount: input.confirmDirectly ? 0 : input.depositAmount,
     googleEventId,
     peyQrId: null,
     transactionId: null,

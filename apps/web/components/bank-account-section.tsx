@@ -127,8 +127,9 @@ export default function BankAccountSection({ slug }: { slug: string }) {
         )}
         {(account.status === "PENDING" || account.status === "PROCESSING") && (
           <p>
-            Pey está validando la cuenta con Banxico. Mientras tanto, los
-            anticipos se cobran con la cuenta de Apartados.
+            Pey está validando la cuenta con Banxico. Mientras tanto, tus
+            reservas se confirman sin anticipo: tus clientes no pagan nada
+            por adelantado hasta que la cuenta esté activa.
           </p>
         )}
         {account.status === "ERROR" && (

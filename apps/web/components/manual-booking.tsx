@@ -1,6 +1,8 @@
 // Formulario de cita manual del dueño ("Apartar cita para un cliente"):
 // elige fecha y hora, confirma para apartar el hueco y entrega el link de
-// confirmación/pago para mandarlo por WhatsApp. Vive en su propia página
+// confirmación para mandarlo por WhatsApp. Sin cuenta de pagos activa,
+// la cita nace confirmada sin adelanto y el link solo muestra el resumen.
+// Vive en su propia página
 // (/negocio/[slug]/cita, issue #49) como componente claro y localizable.
 // El QR NO se genera aquí: se genera cuando el cliente abre
 // /confirmar/[id] y toca pagar (el QR de Pey expira en 600 s).
@@ -43,6 +45,9 @@ export default function ManualBooking({
   const [date, setDate] = useState(today);
   const [service, setService] = useState<Service | null>(null);
   const [slots, setSlots] = useState<string[]>([]);
+  // Modo de anticipo del negocio (lo dice /availability): sin cuenta de
+  // pagos activa, la cita manual se confirma directo, sin adelanto.
+  const [requiresDeposit, setRequiresDeposit] = useState(true);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [phoneCode, setPhoneCode] = useState(DEFAULT_PHONE_CODE);
@@ -65,6 +70,7 @@ export default function ManualBooking({
       .then((d) => {
         const nextSlots: string[] = d.slots ?? [];
         setService(d.service ?? null);
+        setRequiresDeposit(d.requiresDeposit ?? true);
         setSlots(nextSlots);
         setSelectedSlot((prev) => (prev && nextSlots.includes(prev) ? prev : null));
         if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
@@ -126,7 +132,9 @@ export default function ManualBooking({
     ? `${typeof window !== "undefined" ? window.location.origin : ""}/confirmar/${appointment.id}`
     : "";
   const waText = appointment && service
-    ? `Hola ${name}, te aparto tu cita en ${businessName}: ${service.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Confirma y paga tu anticipo de $${appointment.depositAmount} MXN aquí: ${confirmUrl}`
+    ? appointment.status === "confirmed"
+      ? `Hola ${name}, tu cita en ${businessName} quedó confirmada: ${service.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Sin anticipo, no pagas nada por adelantado. Detalles aquí: ${confirmUrl}`
+      : `Hola ${name}, te aparto tu cita en ${businessName}: ${service.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Confirma y paga tu anticipo de $${appointment.depositAmount} MXN aquí: ${confirmUrl}`
     : "";
   // wa.me pide el número con código de país, sin el +.
   const waUrl = `https://wa.me/${toInternational(phoneCode, phone).replace(/\D/g, "")}?text=${encodeURIComponent(waText)}`;
@@ -137,7 +145,10 @@ export default function ManualBooking({
         <h2 className={styles.cardTitle}>Apartar cita para un cliente</h2>
         {service && (
           <p>
-            {service.name} · {service.durationMin} min · anticipo ${service.depositAmount} MXN
+            {service.name} · {service.durationMin} min ·{" "}
+            {requiresDeposit
+              ? `anticipo $${service.depositAmount} MXN`
+              : "sin anticipo, la cita se confirma directo"}
           </p>
         )}
         <label className={styles.field}>
@@ -209,10 +220,16 @@ export default function ManualBooking({
       </section>
       {appointment && (
         <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Cita apartada — mándale este link al cliente</h2>
+          <h2 className={styles.cardTitle}>
+            {appointment.status === "confirmed"
+              ? "Cita confirmada — mándale este link al cliente"
+              : "Cita apartada — mándale este link al cliente"}
+          </h2>
           <p>
-            {formatCitaFecha(appointment.startAt)} · anticipo ${appointment.depositAmount} MXN · el cliente tiene
-            60 minutos para confirmar y pagar.
+            {formatCitaFecha(appointment.startAt)} ·{" "}
+            {appointment.status === "confirmed"
+              ? "sin anticipo, ya quedó confirmada."
+              : `anticipo $${appointment.depositAmount} MXN · el cliente tiene 60 minutos para confirmar y pagar.`}
           </p>
           <p className={styles.linkBox}>{confirmUrl}</p>
           <div className={styles.btnRow}>

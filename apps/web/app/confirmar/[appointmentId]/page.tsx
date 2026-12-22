@@ -1,5 +1,6 @@
 // Página de confirmación para el cliente (flujo manual por WhatsApp).
-// El cliente no llena formularios: solo ve el resumen y paga.
+// El cliente no llena formularios: solo ve el resumen y paga, o ve su
+// cita ya confirmada si el negocio reserva sin adelanto.
 // La web NUNCA toca Pey ni Google directo: solo llama a apps/api.
 // El QR se genera bajo demanda al tocar "Confirmar y pagar" (el QR de
 // Pey expira en 600 s, así no se gasta mientras el link está en WhatsApp).
@@ -136,6 +137,8 @@ export default function ConfirmPage() {
       }
       setAppointment(data.appointment);
       setReward(data.reward ?? null);
+      // Sin adelanto: la API confirmó directo y no hay QR que mostrar.
+      if (data.appointment?.status === "confirmed") return;
       // Si Pey no devolvió un payload legible, no se inventa un QR con el
       // JSON crudo (un banco no lo podría cobrar): se muestra el error y
       // queda el botón para reintentar.
@@ -230,7 +233,11 @@ export default function ConfirmPage() {
           {appointment.status === "confirmed" ? (
             <>
               <h2 className={styles.cardTitle}>✅ Cita confirmada</h2>
-              <p>¡Listo! Tu cita está confirmada. Nos vemos ahí.</p>
+              <p>
+                ¡Listo! Tu cita está confirmada. Nos vemos ahí.
+                {appointment.depositAmount === 0 &&
+                  " No pagaste nada por adelantado."}
+              </p>
             </>
           ) : expired ? (
             <>
@@ -250,9 +257,12 @@ export default function ConfirmPage() {
             <br />
             {formatCitaFecha(appointment.startAt)}
             <br />
-            Anticipo: ${appointment.depositAmount} MXN
+            {appointment.depositAmount > 0
+              ? `Anticipo: $${appointment.depositAmount} MXN`
+              : "Sin anticipo: no pagas nada por adelantado"}
           </p>
-          {appointment.status === "hold" && !expired && (
+          {(appointment.status === "hold" || appointment.status === "confirmed") &&
+            !expired && (
             <div className={styles.claimBox}>
               {claimDone || (meId && appointment.customerUserId === meId) ? (
                 <p>✅ Esta cita quedó guardada en tu cuenta.</p>

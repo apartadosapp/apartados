@@ -200,10 +200,11 @@ export function authRoutes(app: FastifyInstance, store: AppointmentStore) {
     const user = req.user!;
     const businesses = await Promise.all(
       (await store.listBusinessesByOwner(user.id)).map(async (b) => {
-        // Estado de la cuenta de pagos (CoDi): "none" = sin conectar (los
-        // anticipos caen en la cuenta de Apartados), "pending" = en
-        // validación con Banxico, "active" = recibe directo, "error" =
-        // registro rechazado. El dashboard lo muestra sin otro fetch.
+        // Estado de la cuenta de pagos (CoDi): "none" = sin conectar,
+        // "pending" = en validación con Banxico, "active" = recibe el
+        // anticipo directo, "error" = registro rechazado. Sin cuenta
+        // activa las reservas se confirman sin adelanto
+        // (services/deposit.ts). El dashboard lo muestra sin otro fetch.
         const bankAccount = await store.getBankAccount(b.id);
         const paymentAccountStatus = !bankAccount
           ? "none"
