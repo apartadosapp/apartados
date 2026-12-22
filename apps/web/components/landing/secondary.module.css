@@ -385,6 +385,7 @@ select.input {
    nueva, como el de WhatsApp, que CtaButton no cubre). */
 .btnLink,
 .card a.btnLink {
+  text-decoration: none;
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -396,7 +397,6 @@ select.input {
   font-weight: 600;
   font-size: 18px;
   line-height: 1.3;
-  text-decoration: none;
 }
 
 .btnLink:hover {
@@ -465,9 +465,10 @@ select.input {
   color: #4c5230;
 }
 
-/* Tarjeta de alerta hasta arriba en Resumen: servicios deshabilitados
-   por no poder cobrar su anticipo. Mismo respiro que .card, con el
-   fondo cálido de .notice y el acento marcando que pide acción. */
+/* Tarjeta de alerta en Resumen, debajo del saludo: servicios
+   deshabilitados por no poder cobrar su anticipo. Mismo respiro que
+   .card, con el fondo cálido de .notice y el acento marcando que
+   pide acción. Las acciones van como botones en su propia fila. */
 .alertCard {
   background: var(--apt-surface);
   border-color: var(--apt-accent);
@@ -478,10 +479,14 @@ select.input {
   padding-left: 20px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
   font-size: 16px;
   line-height: 24px;
   color: var(--apt-text-body);
+}
+
+.alertCard .btnRow {
+  margin-top: 12px;
 }
 
 /* Caja de reclamo en /confirmar: guardar la cita manual en la cuenta
