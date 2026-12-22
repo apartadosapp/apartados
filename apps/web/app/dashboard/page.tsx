@@ -111,6 +111,7 @@ function DashboardContent() {
   return (
     <>
       <div className={styles.app}>
+        <h1 className={styles.appTitle}>Hola, {me.user.name ?? me.user.email}</h1>
         {active && active.disabledServices.length > 0 && (
           <section
             className={`${styles.card} ${styles.alertCard}`}
@@ -129,28 +130,31 @@ function DashboardContent() {
               {active.disabledServices.map((s) => (
                 <li key={s.id}>
                   <strong>{s.name}</strong> (anticipo ${s.depositAmount}{" "}
-                  MXN): {s.reason}.{" "}
-                  <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>
-                    Conectar o activar mi cuenta de pagos
-                  </Link>{" "}
-                  o{" "}
-                  <button
-                    type="button"
-                    className={styles.btnGhost}
-                    onClick={() => removeDeposit(active.slug, s.id)}
-                    disabled={removingDepositId === s.id}
-                  >
-                    {removingDepositId === s.id
-                      ? "Quitando anticipo…"
-                      : "quitar el anticipo de este servicio"}
-                  </button>
+                  MXN): {s.reason}.
+                  <div className={styles.btnRow}>
+                    <Link
+                      className={`${styles.btnLink} ${styles.btnLinkAccent}`}
+                      href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}
+                    >
+                      Conectar o activar mi cuenta de pagos
+                    </Link>
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnGhost}`}
+                      onClick={() => removeDeposit(active.slug, s.id)}
+                      disabled={removingDepositId === s.id}
+                    >
+                      {removingDepositId === s.id
+                        ? "Quitando anticipo…"
+                        : "Quitar el anticipo de este servicio"}
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
             {alertError && <p className={styles.error}>{alertError}</p>}
           </section>
         )}
-        <h1 className={styles.appTitle}>Hola, {me.user.name ?? me.user.email}</h1>
         {!active && (
           <section className={styles.card}>
             <h2 className={styles.cardTitle}>Aún no tienes negocios.</h2>
