@@ -10,13 +10,26 @@
 // dueño del negocio.
 // barberia-demo se reclama en el login de su dueño (Fase 3,
 // DEMO_OWNER_GOOGLE_SUB); hasta entonces su PATCH da 403 para todos.
+// PATCH /businesses/:slug/services/:serviceId { depositAmount } —
+// edita el anticipo de un servicio. Ponerlo en $0 es la salida de un
+// servicio deshabilitado por no poder cobrar el anticipo
+// (services/deposit.ts): pasa a confirmarse con el botón del cliente.
+// Solo el dueño.
 // DELETE /businesses/:slug — borra el negocio y sus dependientes
 // (servicios, citas y sus pagos, cuenta de Google y cuenta de pagos).
 // También borra los eventos de Google de las citas (best effort).
 import type { FastifyInstance } from "fastify";
 import { deleteEvent } from "@apartados/google-calendar";
-import { createBusinessSchema, updateBusinessSchema } from "@apartados/shared";
-import { requireAuth, requireBusinessOwner } from "../middleware/auth";
+import {
+  createBusinessSchema,
+  updateBusinessSchema,
+  updateServiceDepositSchema,
+} from "@apartados/shared";
+import {
+  isOriginAllowed,
+  requireAuth,
+  requireBusinessOwner,
+} from "../middleware/auth";
 import { googleCtxForBusiness } from "../services/google-auth";
 import { DEFAULT_SCHEDULE } from "../services/schedule";
 import type { AppointmentStore, BusinessRecord } from "../store";
@@ -120,6 +133,31 @@ export function businessRoutes(app: FastifyInstance, store: AppointmentStore) {
       }
       await store.saveBusiness(updated);
       return { business: publicBusiness(updated) };
+    },
+  );
+
+  app.patch(
+    "/businesses/:slug/services/:serviceId",
+    { preHandler: [requireAuth(store), requireBusinessOwner(store)] },
+    async (req, reply) => {
+      const parsed = updateServiceDepositSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: parsed.error.flatten() });
+      }
+      // Mutación autenticada: segunda barrera anti-CSRF además de SameSite.
+      if (!isOriginAllowed(req)) {
+        return reply.status(403).send({ error: "Origen no permitido" });
+      }
+      const business = req.business!;
+      const { serviceId } = req.params as { slug: string; serviceId: string };
+      const service = await store.getService(serviceId);
+      if (!service || service.businessId !== business.id) {
+        return reply.status(404).send({ error: "Servicio no encontrado" });
+      }
+      const updated = await store.updateService(service.id, {
+        depositAmount: parsed.data.depositAmount,
+      });
+      return { service: updated };
     },
   );
 

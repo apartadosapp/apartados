@@ -122,13 +122,20 @@ export default function BankAccountSection({ slug }: { slug: string }) {
           Cuenta de pagos: <strong>{bankAccountStatusText(account.status)}</strong> —{" "}
           {account.alias} · {account.holderName} · •••• {account.clabeLast4}
         </p>
-        {account.status === "ACTIVE" && (
+        {account.status === "ACTIVE" && !account.errorMessage && (
           <p>Los anticipos caen directo en esta cuenta (CoDi, sin comisión).</p>
+        )}
+        {account.status === "ACTIVE" && account.errorMessage && (
+          <p className={styles.error}>
+            {account.errorMessage}. Tus servicios con anticipo están
+            deshabilitados hasta que vuelvas a conectar tu cuenta de pagos.
+          </p>
         )}
         {(account.status === "PENDING" || account.status === "PROCESSING") && (
           <p>
-            Pey está validando la cuenta con Banxico. Mientras tanto, los
-            anticipos se cobran con la cuenta de Apartados.
+            Pey está validando la cuenta con Banxico. Mientras tanto, tus
+            servicios con anticipo están deshabilitados y nadie puede
+            reservarlos: no se confirman citas sin cobrar el anticipo.
           </p>
         )}
         {account.status === "ERROR" && (
@@ -138,7 +145,8 @@ export default function BankAccountSection({ slug }: { slug: string }) {
             datos y vuelve a conectarla abajo.
           </p>
         )}
-        {account.status === "ERROR" && (
+        {(account.status === "ERROR" ||
+          (account.status === "ACTIVE" && account.errorMessage)) && (
           <p>
             <button className={styles.btnGhost} onClick={() => setAccount(null)}>
               Volver a conectar

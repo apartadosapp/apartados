@@ -21,8 +21,14 @@ En `/onboarding`, con tu cuenta de Google. Son 3 pasos:
    sin default. Pública: cualquiera puede reservar desde tu página.
    Privada: solo tú apartas horas y mandas el link por WhatsApp (ver §2).
 
-Hay un paso opcional más: registrar tu cuenta de pagos (ver §5). Puedes
-saltarlo y hacerlo después desde `/negocio/[slug]`.
+Hay un paso más: registrar tu cuenta de pagos (ver §5). Puedes saltarlo
+y hacerlo después desde `/negocio/[slug]`, pero ojo: **un servicio con
+anticipo sin cuenta de pagos activa queda deshabilitado** y nadie podrá
+reservarlo, para que no se confirmen citas sin cobrar el anticipo en
+silencio. El dashboard te alerta con los servicios deshabilitados y la
+razón; se resuelve conectando o activando tu cuenta, o quitando el
+anticipo del servicio (sin anticipo, el cliente confirma su cita con un
+botón y no paga nada por adelantado).
 
 ## 2. Agenda pública o privada
 
@@ -86,9 +92,11 @@ Estados:
 | Activa | Los anticipos caen directo en tu cuenta |
 | Error | El registro fue rechazado (la página muestra el motivo) |
 
-Mientras tu cuenta no está activa, los anticipos caen en la cuenta de
-Apartados y el dashboard lo marca como pendiente: conviene registrar la
-CLABE cuanto antes. No hay un plazo oficial de validación: la página dice
+Mientras tu cuenta no está activa, tus reservas se confirman **sin
+anticipo**: tus clientes apartan su cita sin pagar nada por adelantado y
+la cita queda confirmada igual. En cuanto la cuenta se active, las
+reservas nuevas vuelven a pedir el anticipo con QR y cae directo en tu
+cuenta. No hay un plazo oficial de validación: la página dice
 "en validación con Banxico" sin número de días.
 
 ## 6. Editar y eliminar

@@ -74,7 +74,9 @@ export async function createHoldEvent(
 
 // Evento ya confirmado, para citas que se confirmaron sin evento
 // previo (p. ej. apartadas y pagadas mientras el negocio no tenía
-// Calendar conectado) y se sincronizan después (issue #69).
+// Calendar conectado) y se sincronizan después (issue #69). También es
+// el evento que nace con una reserva sin adelanto: depositAmount 0 y
+// la descripción dice que no hubo pago por adelantado.
 export async function createConfirmedEvent(
   accessToken: string,
   calendarId: string,
@@ -89,7 +91,9 @@ export async function createConfirmedEvent(
       summary: `Cita confirmada — ${input.serviceName} — ${input.customerName}`,
       description:
         `Cliente: ${input.customerName} (${input.customerPhone}). ` +
-        `Anticipo pagado con CoDi: $${input.depositAmount} MXN.`,
+        (input.depositAmount > 0
+          ? `Anticipo pagado con CoDi: $${input.depositAmount} MXN.`
+          : "Sin anticipo: reserva confirmada sin pago por adelantado."),
       start: { dateTime: input.startAt },
       end: { dateTime: input.endAt },
       status: "confirmed",
@@ -104,7 +108,14 @@ export async function confirmEvent(
   accessToken: string,
   calendarId: string,
   eventId: string,
-  input: { serviceName: string; customerName: string; depositAmount: number },
+  // depositPaid=false: la cita se confirmó sin anticipo (negocio sin
+  // cuenta de pagos activa) y el evento no debe decir que se pagó.
+  input: {
+    serviceName: string;
+    customerName: string;
+    depositAmount: number;
+    depositPaid?: boolean;
+  },
   opts?: { refreshAccessToken?: RefreshAccessToken },
 ): Promise<void> {
   await googleFetch(
@@ -113,7 +124,10 @@ export async function confirmEvent(
     "PATCH",
     {
       summary: `Cita confirmada — ${input.serviceName} — ${input.customerName}`,
-      description: `Anticipo pagado con CoDi: $${input.depositAmount} MXN.`,
+      description:
+        input.depositPaid === false
+          ? "Sin anticipo: reserva confirmada sin pago por adelantado."
+          : `Anticipo pagado con CoDi: $${input.depositAmount} MXN.`,
       status: "confirmed",
     },
     opts?.refreshAccessToken,

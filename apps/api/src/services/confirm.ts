@@ -1,4 +1,5 @@
-// Webhook -> evento de Google a confirmado.
+// Pago confirmado (webhook) o confirmación sin anticipo -> evento de
+// Google a confirmado.
 // Idempotente: si la cita ya está confirmada (webhook duplicado), no se
 // vuelve a tocar Google ni se duplica nada; se devuelve la cita tal cual.
 import { confirmEvent } from "@apartados/google-calendar";
@@ -10,7 +11,12 @@ export async function confirmAppointment(input: {
   google: GoogleCtx | null;
   appointment: AppointmentRecord;
   serviceName: string;
+  // Id de la transacción CoDi; vacío cuando la cita se confirma sin
+  // anticipo (no hubo pago que referenciar).
   transactionId: string;
+  // false = confirmación sin adelanto: el evento de Google no dice que
+  // se pagó un anticipo que nunca existió.
+  depositPaid?: boolean;
 }): Promise<AppointmentRecord> {
   const { store, appointment } = input;
   if (appointment.status === "confirmed") return appointment;
@@ -26,6 +32,7 @@ export async function confirmAppointment(input: {
         serviceName: input.serviceName,
         customerName: appointment.customerName,
         depositAmount: appointment.depositAmount,
+        depositPaid: input.depositPaid,
       },
       { refreshAccessToken: input.google.refreshAccessToken },
     );

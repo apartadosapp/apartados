@@ -112,6 +112,14 @@ export const createBusinessSchema = z.object({
   }),
 });
 
+// Editar el anticipo de un servicio (PATCH
+// /businesses/:slug/services/:serviceId). Ponerlo en $0 habilita un
+// servicio deshabilitado por no poder cobrar el anticipo: la cita se
+// confirma con el botón del cliente, sin pago.
+export const updateServiceDepositSchema = z.object({
+  depositAmount: z.number().int().min(0).max(100000),
+});
+
 export const createChargeSchema = z.object({
   amount: z.number().positive(),
   concept: z.string(),

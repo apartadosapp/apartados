@@ -1,5 +1,9 @@
 // Página de confirmación para el cliente (flujo manual por WhatsApp).
-// El cliente no llena formularios: solo ve el resumen y paga.
+// El cliente no llena formularios: ve el resumen y confirma con un
+// botón explícito. Entrar al link no confirma nada por sí solo: con
+// anticipo confirma pagando el QR; sin anticipo, tocando "Confirmar
+// cita". Si el servicio quedó deshabilitado (anticipo sin forma de
+// cobrarlo), se le dice claro y no se confirma sin cobro.
 // La web NUNCA toca Pey ni Google directo: solo llama a apps/api.
 // El QR se genera bajo demanda al tocar "Confirmar y pagar" (el QR de
 // Pey expira en 600 s, así no se gasta mientras el link está en WhatsApp).
@@ -54,6 +58,11 @@ export default function ConfirmPage() {
   const [business, setBusiness] = useState<Business | null>(null);
   const [service, setService] = useState<Service | null>(null);
   const [qrPayload, setQrPayload] = useState<string | null>(null);
+  // Modo de anticipo de la cita (lo dice GET /appointments/:id).
+  const [canConfirmWithoutDeposit, setCanConfirmWithoutDeposit] = useState(false);
+  const [serviceDisabled, setServiceDisabled] = useState(false);
+  const [disabledReason, setDisabledReason] = useState<string | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -93,6 +102,9 @@ export default function ConfirmPage() {
     setAppointment(data.appointment);
     setBusiness(data.business ?? null);
     setService(data.service ?? null);
+    setCanConfirmWithoutDeposit(data.canConfirmWithoutDeposit ?? false);
+    setServiceDisabled(data.serviceDisabled ?? false);
+    setDisabledReason(data.disabledReason ?? null);
   }, [appointmentId]);
 
   useEffect(() => {
@@ -136,6 +148,7 @@ export default function ConfirmPage() {
       }
       setAppointment(data.appointment);
       setReward(data.reward ?? null);
+      if (data.appointment?.status === "confirmed") return;
       // Si Pey no devolvió un payload legible, no se inventa un QR con el
       // JSON crudo (un banco no lo podría cobrar): se muestra el error y
       // queda el botón para reintentar.
@@ -155,6 +168,31 @@ export default function ConfirmPage() {
     } finally {
       clearTimeout(timer);
       setLoading(false);
+    }
+  }
+
+  // Confirmación sin anticipo: solo este botón confirma la cita.
+  // Abrir el link, recargar o volver después no confirma nada.
+  async function confirmWithoutDeposit() {
+    if (!appointment) return;
+    setError("");
+    setConfirmLoading(true);
+    try {
+      const res = await fetch(`${API}/appointments/${appointment.id}/confirm`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(apiErrorMessage(data, "No se pudo confirmar la cita."));
+        return;
+      }
+      setAppointment(data.appointment);
+      setCanConfirmWithoutDeposit(false);
+    } catch {
+      setError("No se pudo contactar a la API (¿corre en :3001?)");
+    } finally {
+      setConfirmLoading(false);
     }
   }
 
@@ -230,7 +268,11 @@ export default function ConfirmPage() {
           {appointment.status === "confirmed" ? (
             <>
               <h2 className={styles.cardTitle}>✅ Cita confirmada</h2>
-              <p>¡Listo! Tu cita está confirmada. Nos vemos ahí.</p>
+              <p>
+                ¡Listo! Tu cita está confirmada. Nos vemos ahí.
+                {appointment.depositAmount === 0 &&
+                  " No pagaste nada por adelantado."}
+              </p>
             </>
           ) : expired ? (
             <>
@@ -250,9 +292,12 @@ export default function ConfirmPage() {
             <br />
             {formatCitaFecha(appointment.startAt)}
             <br />
-            Anticipo: ${appointment.depositAmount} MXN
+            {appointment.depositAmount > 0
+              ? `Anticipo: $${appointment.depositAmount} MXN`
+              : "Sin anticipo: no pagas nada por adelantado"}
           </p>
-          {appointment.status === "hold" && !expired && (
+          {(appointment.status === "hold" || appointment.status === "confirmed") &&
+            !expired && (
             <div className={styles.claimBox}>
               {claimDone || (meId && appointment.customerUserId === meId) ? (
                 <p>✅ Esta cita quedó guardada en tu cuenta.</p>
@@ -291,7 +336,30 @@ export default function ConfirmPage() {
               )}
             </div>
           )}
-          {appointment.status === "hold" && !expired && !qrPayload && (
+          {appointment.status === "hold" && !expired && serviceDisabled && (
+            <p className={styles.notice}>
+              {disabledReason ??
+                "Este servicio no está disponible por ahora. Contacta al negocio para apartar tu cita."}
+            </p>
+          )}
+          {appointment.status === "hold" &&
+            !expired &&
+            canConfirmWithoutDeposit && (
+              <div className={styles.btnRow}>
+                <button
+                  className={styles.btn}
+                  onClick={confirmWithoutDeposit}
+                  disabled={confirmLoading}
+                >
+                  {confirmLoading ? "Confirmando…" : "Confirmar cita"}
+                </button>
+              </div>
+            )}
+          {appointment.status === "hold" &&
+            !expired &&
+            !serviceDisabled &&
+            !canConfirmWithoutDeposit &&
+            !qrPayload && (
             <>
               <div className={styles.btnRow}>
                 <button className={styles.btn} onClick={pay} disabled={loading}>

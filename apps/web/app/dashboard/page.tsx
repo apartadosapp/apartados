@@ -21,6 +21,15 @@ interface MeBusiness {
   // Cuenta de pagos (CoDi): "none" = sin conectar, "pending" = en
   // validación con Banxico, "active" = recibe directo, "error" = rechazada.
   paymentAccountStatus: "none" | "pending" | "active" | "error";
+  // Servicios con anticipo que no se pueden cobrar: están
+  // deshabilitados y nadie puede reservarlos hasta resolverlo.
+  disabledServices: Array<{
+    id: string;
+    name: string;
+    depositAmount: number;
+    reasonCode: string;
+    reason: string;
+  }>;
 }
 
 interface Me {
@@ -34,6 +43,36 @@ function DashboardContent() {
   const slugParam = params.get("slug") ?? "";
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  const [removingDepositId, setRemovingDepositId] = useState<string | null>(null);
+  const [alertError, setAlertError] = useState("");
+
+  // Quitar el anticipo habilita el servicio deshabilitado: pasa a
+  // confirmarse con el botón del cliente, sin pago.
+  async function removeDeposit(businessSlug: string, serviceId: string) {
+    setAlertError("");
+    setRemovingDepositId(serviceId);
+    try {
+      const res = await fetch(
+        `${API}/businesses/${businessSlug}/services/${serviceId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ depositAmount: 0 }),
+        },
+      );
+      if (!res.ok) {
+        setAlertError("No se pudo quitar el anticipo. Inténtalo de nuevo.");
+        return;
+      }
+      const meRes = await fetch(`${API}/auth/me`, { credentials: "include" });
+      if (meRes.ok) setMe(await meRes.json());
+    } catch {
+      setAlertError("No se pudo contactar a la API (¿corre en :3001?)");
+    } finally {
+      setRemovingDepositId(null);
+    }
+  }
 
   useEffect(() => {
     fetch(`${API}/auth/me`, { credentials: "include" })
@@ -73,6 +112,49 @@ function DashboardContent() {
     <>
       <div className={styles.app}>
         <h1 className={styles.appTitle}>Hola, {me.user.name ?? me.user.email}</h1>
+        {active && active.disabledServices.length > 0 && (
+          <section
+            className={`${styles.card} ${styles.alertCard}`}
+            role="alert"
+          >
+            <h2 className={styles.cardTitle}>
+              {active.disabledServices.length === 1
+                ? "Un servicio está deshabilitado"
+                : `${active.disabledServices.length} servicios están deshabilitados`}
+            </h2>
+            <p>
+              Nadie puede reservarlos hasta resolverlo: un servicio con
+              anticipo no se confirma sin cobrarlo.
+            </p>
+            <ul>
+              {active.disabledServices.map((s) => (
+                <li key={s.id}>
+                  <strong>{s.name}</strong> (anticipo ${s.depositAmount}{" "}
+                  MXN): {s.reason}.
+                  <div className={styles.btnRow}>
+                    <Link
+                      className={`${styles.btnLink} ${styles.btnLinkAccent}`}
+                      href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}
+                    >
+                      Conectar o activar mi cuenta de pagos
+                    </Link>
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnGhost}`}
+                      onClick={() => removeDeposit(active.slug, s.id)}
+                      disabled={removingDepositId === s.id}
+                    >
+                      {removingDepositId === s.id
+                        ? "Quitando anticipo…"
+                        : "Quitar el anticipo de este servicio"}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {alertError && <p className={styles.error}>{alertError}</p>}
+          </section>
+        )}
         {!active && (
           <section className={styles.card}>
             <h2 className={styles.cardTitle}>Aún no tienes negocios.</h2>
@@ -122,8 +204,7 @@ function DashboardContent() {
                 </>
               ) : (
                 <>
-                  <span className={styles.chip}>Sin conectar</span>: los anticipos se cobran con la cuenta de
-                  Apartados —{" "}
+                  <span className={styles.chip}>Sin conectar</span> —{" "}
                   <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>conectar mi CLABE</Link>
                 </>
               )}

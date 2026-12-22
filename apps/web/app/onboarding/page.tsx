@@ -262,8 +262,9 @@ function OnboardingContent() {
               </button>
             </div>
             <p>
-              Si la saltas, los anticipos se cobran con la cuenta de Apartados
-              hasta que conectes la tuya desde la página del negocio.
+              Si la saltas, tus servicios con anticipo quedan deshabilitados
+              y nadie podrá reservarlos hasta que conectes tu cuenta desde
+              la página del negocio.
             </p>
           </section>
         )}

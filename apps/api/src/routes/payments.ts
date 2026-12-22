@@ -20,6 +20,16 @@
 // descuento queda guardado en la cita para que el webhook registre la
 // redemption al confirmar.
 //
+// Servicio deshabilitado: si el anticipo no se puede cobrar (sin
+// cuenta de pagos activa), aquí NO se confirma sin cobro en silencio:
+// se responde que el servicio no está disponible y la cita no se
+// confirma (services/deposit.ts). Una cita sin anticipo tampoco se
+// confirma aquí: la confirma el cliente con su botón en
+// POST /appointments/:id/confirm. Si Pey rechaza el QR por CoDi no
+// habilitado aunque la cuenta figure activa, el cliente ve el mismo
+// mensaje claro (no el error crudo de Pey) y la cuenta queda marcada
+// para que el servicio se deshabilite y el dashboard alerte al dueño.
+//
 // Citas reclamables: si el que paga trae sesión de cliente y la cita
 // aún no tiene cuenta, se vincula aquí (mismo efecto que el botón de
 // reclamo de /confirmar, sin pedir el teléfono de nuevo: el link de la
@@ -30,6 +40,10 @@ import type { FastifyInstance } from "fastify";
 import { createPeyQr, extractQrPayload, PeyTimeoutError } from "@apartados/pey";
 import { createChargeSchema } from "@apartados/shared";
 import { getApplicableReward } from "../services/loyalty";
+import {
+  CODI_NOT_ENABLED_MARKER,
+  serviceDepositState,
+} from "../services/deposit";
 import { resolveOptionalAuth } from "../middleware/auth";
 import type { AppointmentStore } from "../store";
 
@@ -57,6 +71,32 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
         });
         if (linked) appointment = linked;
       }
+    }
+    // Sin anticipo no hay QR que generar ni confirmación gratuita por
+    // esta vía: la cita la confirma el cliente con su botón.
+    if (appointment.depositAmount <= 0) {
+      return reply.status(409).send({
+        error:
+          "Esta cita no tiene anticipo: confírmala con el botón de confirmación.",
+        code: "sin_anticipo",
+        appointment,
+      });
+    }
+    // Anticipo sin forma de cobrarlo: servicio deshabilitado. Nada de
+    // confirmar sin cobro en silencio; el cliente ve que el servicio
+    // no está disponible y la cita no se confirma.
+    const depositState = await serviceDepositState(
+      store,
+      appointment.businessId,
+      appointment.depositAmount,
+    );
+    if (depositState.disabled) {
+      return reply.status(403).send({
+        error: depositState.clientMessage,
+        code: "service_disabled",
+        reasonCode: depositState.reasonCode,
+        appointment,
+      });
     }
     // Recompensa de lealtad: solo si el monto no viene explícito y la
     // cita es de un cliente con recompensa aplicable. El monto explícito
@@ -92,11 +132,10 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
     if (!parsed.success) {
       return reply.status(400).send({ error: parsed.error.flatten() });
     }
-    // Cuenta de pagos del negocio (CoDi): si tiene una cuenta ACTIVE, el
-    // QR se crea con su bankAccountId y el anticipo cae directo en su
-    // cuenta, sin pasar por Apartados. Sin cuenta (o en validación), el
-    // QR se crea como hoy —con la cuenta ligada a la API key— y la
-    // respuesta lo marca como pendiente para que el dashboard avise.
+    // Cuenta de pagos del negocio (CoDi): aquí la cuenta ya está ACTIVE
+    // y puede cobrar (sin ella el servicio estaría deshabilitado
+    // arriba), así que el QR se crea con su bankAccountId y el anticipo
+    // cae directo en su cuenta, sin pasar por Apartados.
     const bankAccount = await store.getBankAccount(appointment.businessId);
     const bankAccountActive = bankAccount?.status === "ACTIVE";
     let qr;
@@ -114,6 +153,27 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
         return reply.status(409).send({
           error: "La hora se liberó mientras se generaba el QR. Aparta otra hora.",
           code: "hold_expired",
+        });
+      }
+      // Pey rechaza el QR porque la cuenta no tiene CoDi habilitado:
+      // el servicio no puede cobrar de verdad. Se marca la cuenta para
+      // deshabilitar el servicio y alertar al dueño en el dashboard, y
+      // al cliente se le dice claro que no está disponible, sin el
+      // error crudo de Pey y sin confirmar la cita sin cobro.
+      const errMessage = err instanceof Error ? err.message : "";
+      if (/does not have CoDi enabled/i.test(errMessage)) {
+        if (bankAccount) {
+          await store.saveBankAccount({
+            ...bankAccount,
+            errorMessage: CODI_NOT_ENABLED_MARKER,
+          });
+        }
+        return reply.status(503).send({
+          error:
+            "Este servicio no está disponible por ahora porque el negocio aún no puede cobrar el anticipo en línea. Tu cita no se confirmó; contacta al negocio.",
+          code: "service_disabled",
+          reasonCode: "cuenta-sin-codi",
+          appointment: fresh,
         });
       }
       if (err instanceof PeyTimeoutError) {
@@ -157,8 +217,8 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
       qrPayload: extractQrPayload(qr),
       // Recompensa aplicada (lealtad v1): la web la muestra junto al QR.
       reward,
-      // "active" = el anticipo cae en la cuenta del negocio; "pending" =
-      // cae en la cuenta de Apartados hasta que el negocio conecte su CLABE.
+      // El anticipo cae directo en la cuenta del negocio.
+      requiresDeposit: true,
       bankAccountStatus: bankAccountActive ? "active" : "pending",
     });
   });

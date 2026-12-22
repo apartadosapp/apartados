@@ -169,6 +169,12 @@ export interface AppointmentStore {
   listBusinessesByOwner(ownerId: string): Promise<BusinessRecord[]>;
   getService(id: string): Promise<ServiceRecord | undefined>;
   listServices(businessId: string): Promise<ServiceRecord[]>;
+  // Editar el anticipo de un servicio (quitarlo habilita un servicio
+  // deshabilitado por no poder cobrarlo, services/deposit.ts).
+  updateService(
+    id: string,
+    patch: Partial<Pick<ServiceRecord, "depositAmount">>,
+  ): Promise<ServiceRecord | undefined>;
   createAppointment(a: Omit<AppointmentRecord, "id" | "createdAt" | "numRef"> & { id?: string; numRef?: string }): Promise<AppointmentRecord>;
   getAppointment(id: string): Promise<AppointmentRecord | undefined>;
   getAppointmentByNumRef(numRef: string): Promise<AppointmentRecord | undefined>;
@@ -405,6 +411,13 @@ export function createMemoryStore(): AppointmentStore {
     getService: async (id) => services.get(id),
     listServices: async (businessId) =>
       [...services.values()].filter((s) => s.businessId === businessId),
+    updateService: async (id, patch) => {
+      const existing = services.get(id);
+      if (!existing) return undefined;
+      const updated = { ...existing, ...patch };
+      services.set(id, updated);
+      return updated;
+    },
     createAppointment: async (a) => {
       const rec: AppointmentRecord = {
         ...a,

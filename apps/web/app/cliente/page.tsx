@@ -241,7 +241,8 @@ function ClienteContent() {
             ) : (
               n.appointments.map((a) => (
                 <p key={a.id} className={styles.kv}>
-                  {a.serviceName} · {formatCitaFecha(a.startAt)} · anticipo ${a.depositAmount} MXN ·{" "}
+                  {a.serviceName} · {formatCitaFecha(a.startAt)} ·{" "}
+                  {a.depositAmount > 0 ? `anticipo $${a.depositAmount} MXN` : "sin anticipo"} ·{" "}
                   <span
                     className={`${styles.chip} ${a.status === "confirmed" ? styles.chipOk : ""}`}
                   >
