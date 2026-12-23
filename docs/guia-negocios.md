@@ -151,9 +151,13 @@ anticipo se lleva el cliente (de 1 a 20 visitas, de 1 a 90%).
 
 ## 8. Qué ve el cliente
 
-- **`/b/[slug]`**: tu página de reserva. Elige el servicio, el hueco, pone
-  nombre y teléfono, confirma y paga el QR de CoDi. Tienes 10 minutos
-  para pagar; si no paga, la hora se libera sola.
+- **`/b/[slug]`**: tu página de reserva. Si tienes más de un servicio,
+  el cliente elige cuál quiere (los deshabilitados salen marcados como
+  no disponibles); también puedes compartir el link con
+  `?servicio=<id>` para que ese servicio venga preseleccionado. Luego
+  elige el hueco, pone nombre y teléfono, confirma y paga el QR de
+  CoDi. Tienes 10 minutos para pagar; si no paga, la hora se libera
+  sola.
 - **`/confirmar/[id]`**: el link que le mandas por WhatsApp. Ahí paga,
   guarda la cita en su cuenta si quiere, y ve la confirmación.
 - **`/cliente`**: su tarjeta de lealtad (entra con Google): visitas,
