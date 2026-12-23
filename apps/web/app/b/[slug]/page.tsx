@@ -356,6 +356,15 @@ function BookingPageContent() {
             <p className={styles.appSubtitle}>{service.description}</p>
           )}
         </div>
+        {serviceDisabled ? (
+          <div className={styles.card}>
+            <h2 className={styles.cardTitle}>Este servicio no está disponible</h2>
+            <p>
+              {disabledReason ??
+                "Este servicio no está disponible por ahora. Contacta al negocio para apartar tu cita."}
+            </p>
+          </div>
+        ) : (
         <div className={styles.card}>
           {services.length > 1 && (
             <fieldset className={styles.serviceFieldset}>
@@ -474,6 +483,7 @@ function BookingPageContent() {
             </>
           )}
         </div>
+        )}
         {appointment && (
           <section className={`${styles.card} ${styles.qrCard}`}>
             <h2 className={styles.cardTitle}>
