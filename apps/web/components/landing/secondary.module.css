@@ -495,6 +495,90 @@ select.input {
   appearance: auto;
 }
 
+/* Selector de servicio de la página pública de reserva: opciones tipo
+   radio en tarjetas, solo cuando el negocio tiene más de un servicio.
+   El deshabilitado sale marcado y no se puede elegir. */
+.serviceFieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.serviceLegend {
+  padding: 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--apt-text-main);
+}
+
+.serviceOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.serviceOption {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px;
+  border: 1px solid var(--apt-border);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.serviceOption:focus-within {
+  outline: 2px solid var(--apt-accent);
+  outline-offset: 1px;
+}
+
+.serviceOption input {
+  margin-top: 4px;
+  flex: 0 0 auto;
+  accent-color: var(--apt-accent);
+}
+
+.serviceOptionSelected {
+  border-color: var(--apt-accent);
+  background: #fdf3ea;
+}
+
+.serviceOptionDisabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.serviceOptionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.serviceOptionName {
+  font-weight: 600;
+  color: var(--apt-text-main);
+  overflow-wrap: anywhere;
+}
+
+.serviceOptionMeta {
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--apt-text-body);
+}
+
+.serviceOptionBadge {
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 600;
+  color: #8a3d16;
+}
+
 /* Teléfono con código de país (issue #45): selector + número en una
    fila. El selector es compacto (🇲🇽 +52 y la flecha) y el número
    se queda con el resto del espacio. */
