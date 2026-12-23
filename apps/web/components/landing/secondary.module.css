@@ -203,6 +203,7 @@
   display: inline-flex;
   justify-content: center;
   align-items: center;
+  flex: 0 0 auto;
   width: 40px;
   height: 40px;
   border: 1px solid transparent;
@@ -212,11 +213,24 @@
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .serviceMenuBtn:hover {
   border-color: var(--apt-border);
   background: var(--apt-surface);
+}
+
+/* Botón de generar cita de un servicio deshabilitado: se ve, pero no
+   se puede tocar; el motivo va en el title/aria-label. */
+.serviceBookBtnDisabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.serviceBookBtnDisabled:hover {
+  border-color: transparent;
+  background: transparent;
 }
 
 .serviceMenu {
@@ -280,6 +294,12 @@ textarea.input {
 }
 
 @media (max-width: 768px) {
+  /* Cabecera de tarjeta de servicio en ancho chico: el overview se
+     queda con el espacio flexible y los botones no se aprietan. */
+  .serviceHeader {
+    gap: 2px;
+  }
+
   .legal {
     padding: 56px 24px;
   }

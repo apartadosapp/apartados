@@ -1,6 +1,9 @@
 // Formulario de cita manual del dueño ("Apartar cita para un cliente"):
-// elige fecha y hora, confirma para apartar el hueco y entrega el link de
-// confirmación para mandarlo por WhatsApp. Sin anticipo, la cita queda
+// elige servicio, fecha y hora, confirma para apartar el hueco y entrega
+// el link de confirmación para mandarlo por WhatsApp. El servicio se
+// puede preseleccionar con ?servicio=<id> en la URL (botón de generar
+// cita de las tarjetas de Servicios); un parámetro inválido cae al
+// primer servicio habilitado. Sin anticipo, la cita queda
 // apartada y el cliente la confirma con el botón del link; con
 // anticipo sin forma de cobrarlo, el servicio está deshabilitado y no
 // se puede apartar.
@@ -26,6 +29,17 @@ interface Service {
   description?: string;
   durationMin: number;
   depositAmount: number;
+  disabled?: boolean;
+  disabledReason?: string | null;
+}
+
+function serviceOptionLabel(service: Service): string {
+  const anticipo =
+    service.depositAmount > 0
+      ? `$${service.depositAmount} de anticipo`
+      : "sin anticipo";
+  const deshabilitado = service.disabled ? " · deshabilitado" : "";
+  return `${service.name} · ${service.durationMin} min · ${anticipo}${deshabilitado}`;
 }
 interface Appointment {
   id: string;
@@ -39,14 +53,22 @@ export default function ManualBooking({
   slug,
   businessId,
   businessName,
+  initialServiceId,
 }: {
   slug: string;
   businessId: string;
   businessName: string;
+  initialServiceId?: string | null;
 }) {
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [service, setService] = useState<Service | null>(null);
+  const [services, setServices] = useState<Service[]>([]);
+  // Servicio pedido a /availability. null = el que elija la API (el
+  // primer habilitado). Arranca con el ?servicio= de la URL si vino.
+  const [requestedServiceId, setRequestedServiceId] = useState<string | null>(
+    initialServiceId ?? null,
+  );
   const [slots, setSlots] = useState<string[]>([]);
   // Modo de anticipo del servicio (lo dice /availability): con cuenta
   // activa el cliente paga el QR; sin anticipo confirma con el botón
@@ -58,6 +80,9 @@ export default function ManualBooking({
   const [phone, setPhone] = useState("");
   const [phoneCode, setPhoneCode] = useState(DEFAULT_PHONE_CODE);
   const [appointment, setAppointment] = useState<Appointment | null>(null);
+  // Servicio de la cita ya apartada: el texto de WhatsApp lo usa aunque
+  // después se cambie el selector para otra cita.
+  const [appointmentService, setAppointmentService] = useState<Service | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   // La hora elegida todavía NO crea la cita: solo se marca como
@@ -67,25 +92,64 @@ export default function ManualBooking({
   const [creating, setCreating] = useState(false);
   const [availabilityVersion, setAvailabilityVersion] = useState(0);
 
+  // La selección vive también en la URL (?servicio=<id>) para que
+  // recargar o compartir el link conserve el servicio. Replace sin
+  // recargar: el estado local ya manda.
+  function replaceServiceParam(serviceId: string | null) {
+    const url = new URL(window.location.href);
+    if (serviceId) url.searchParams.set("servicio", serviceId);
+    else url.searchParams.delete("servicio");
+    window.history.replaceState(null, "", url);
+  }
+
   useEffect(() => {
+    let cancelled = false;
     // Sin actor=business: la API decide por la sesión del dueño.
-    fetch(`${API}/availability?slug=${slug}&date=${date}`, {
+    const serviceParam = requestedServiceId
+      ? `&serviceId=${encodeURIComponent(requestedServiceId)}`
+      : "";
+    fetch(`${API}/availability?slug=${slug}&date=${date}${serviceParam}`, {
       credentials: "include",
     })
-      .then((r) => r.json())
-      .then((d) => {
-        const nextSlots: string[] = d.slots ?? [];
-        setService(d.service ?? null);
-        setRequiresDeposit(d.requiresDeposit ?? true);
-        setServiceDisabled(d.serviceDisabled ?? false);
-        setDisabledReason(d.disabledReason ?? null);
+      .then(async (r) => ({ status: r.status, data: await r.json().catch(() => null) }))
+      .then(({ status, data: d }) => {
+        if (cancelled) return;
+        // ?servicio= inválido o de otro negocio: la API responde 404.
+        // Se cae al comportamiento por defecto (primer habilitado) sin
+        // mostrar el error crudo, y el parámetro sale de la URL.
+        if (status === 404 && requestedServiceId) {
+          replaceServiceParam(null);
+          setRequestedServiceId(null);
+          return;
+        }
+        const nextSlots: string[] = d?.slots ?? [];
+        setService(d?.service ?? null);
+        setServices(d?.services ?? []);
+        setRequiresDeposit(d?.requiresDeposit ?? true);
+        setServiceDisabled(d?.serviceDisabled ?? false);
+        setDisabledReason(d?.disabledReason ?? null);
         setSlots(nextSlots);
         setSelectedSlot((prev) => (prev && nextSlots.includes(prev) ? prev : null));
-        if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
+        if (d?.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
         else setError("");
       })
-      .catch(() => setError("No se pudo contactar a la API (¿corre en :3001?)"));
-  }, [date, slug, availabilityVersion]);
+      .catch(() => {
+        if (!cancelled) setError("No se pudo contactar a la API (¿corre en :3001?)");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [date, slug, availabilityVersion, requestedServiceId]);
+
+  function handleServiceChange(serviceId: string) {
+    // Los huecos dependen de la duración del servicio: la hora elegida
+    // ya no vale y los huecos viejos no se ofrecen mientras recargan.
+    setSelectedSlot(null);
+    setSlots([]);
+    setError("");
+    replaceServiceParam(serviceId);
+    setRequestedServiceId(serviceId);
+  }
 
   async function createManual() {
     if (!selectedSlot || creating) return;
@@ -125,6 +189,7 @@ export default function ManualBooking({
         return;
       }
       setAppointment(data.appointment);
+      setAppointmentService(service);
       setSelectedSlot(null);
       // Refresca los huecos: la hora apartada (y los periodos que
       // traslapa) ya no deben ofrecerse para otra cita manual.
@@ -139,10 +204,10 @@ export default function ManualBooking({
   const confirmUrl = appointment
     ? `${typeof window !== "undefined" ? window.location.origin : ""}/confirmar/${appointment.id}`
     : "";
-  const waText = appointment && service
+  const waText = appointment && appointmentService
     ? appointment.depositAmount > 0
-      ? `Hola ${name}, te aparto tu cita en ${businessName}: ${service.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Confirma y paga tu anticipo de $${appointment.depositAmount} MXN aquí: ${confirmUrl}`
-      : `Hola ${name}, te aparto tu cita en ${businessName}: ${service.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Sin anticipo: confirma tu cita aquí: ${confirmUrl}`
+      ? `Hola ${name}, te aparto tu cita en ${businessName}: ${appointmentService.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Confirma y paga tu anticipo de $${appointment.depositAmount} MXN aquí: ${confirmUrl}`
+      : `Hola ${name}, te aparto tu cita en ${businessName}: ${appointmentService.name}, ${appointment.startAt.slice(0, 10)} a las ${appointment.startAt.slice(11, 16)}. Sin anticipo: confirma tu cita aquí: ${confirmUrl}`
     : "";
   // wa.me pide el número con código de país, sin el +.
   const waUrl = `https://wa.me/${toInternational(phoneCode, phone).replace(/\D/g, "")}?text=${encodeURIComponent(waText)}`;
@@ -151,15 +216,25 @@ export default function ManualBooking({
     <>
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>Apartar cita para un cliente</h2>
-        {service && (
-          <p>
-            {service.name} · {service.durationMin} min ·{" "}
-            {serviceDisabled
-              ? `anticipo $${service.depositAmount} MXN · deshabilitado`
-              : requiresDeposit
-                ? `anticipo $${service.depositAmount} MXN`
-                : "sin anticipo, el cliente confirma con el botón del link"}
-          </p>
+        {services.length > 0 && (
+          <label className={styles.field}>
+            Servicio
+            <select
+              className={styles.input}
+              value={service?.id ?? ""}
+              onChange={(e) => handleServiceChange(e.target.value)}
+              disabled={creating}
+            >
+              {services.map((s) => (
+                <option key={s.id} value={s.id} disabled={s.disabled}>
+                  {serviceOptionLabel(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {service && !serviceDisabled && !requiresDeposit && (
+          <p>Sin anticipo: el cliente confirma con el botón del link.</p>
         )}
         {service?.description && <p>{service.description}</p>}
         {serviceDisabled && (

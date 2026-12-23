@@ -44,7 +44,9 @@ export function bookingRoutes(app: FastifyInstance, store: AppointmentStore) {
       parsed.data;
     const business = await store.getBusiness(businessId);
     const service = await store.getService(serviceId);
-    if (!business || !service) {
+    // El servicio tiene que ser del negocio: uno de otro negocio da el
+    // mismo 404 que uno inexistente, sin filtrar si existe en otro lado.
+    if (!business || !service || service.businessId !== business.id) {
       return reply.status(404).send({ error: "Negocio o servicio no encontrado" });
     }
     if (source === "business") {

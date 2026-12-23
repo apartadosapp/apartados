@@ -2,12 +2,16 @@
 // Retraída muestra el overview (nombre, descripción, duración,
 // anticipo y badge si está deshabilitado por no poder cobrar el
 // anticipo); al tocarla se expande con el formulario completo y
-// Guardar/Cancelar abajo. El menú de tres puntos trae la edición
-// rápida (solo nombre y descripción) y Borrar. Sin sesión, a /login.
+// Guardar/Cancelar abajo. Junto al chevron, el botón de generar cita
+// lleva a Generar cita con ese servicio preseleccionado
+// (?servicio=<id>); si el servicio está deshabilitado, el botón va
+// deshabilitado. El menú de tres puntos trae la edición rápida (solo
+// nombre y descripción) y Borrar. Sin sesión, a /login.
 // La web NUNCA toca Pey ni Google directo: solo llama a apps/api.
 "use client";
 
 import { Suspense, useEffect, useId, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import styles from "../../../../components/landing/secondary.module.css";
 import { apiErrorMessage } from "../../../../lib/api-error";
@@ -47,6 +51,30 @@ const EMPTY_DRAFT: ServiceDraft = {
   durationMin: "60",
   depositAmount: "0",
 };
+
+// Icono de generar cita (calendario con +), mismo trazo que el de la
+// sidebar (owner-shell.tsx).
+function BookIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="22"
+      height="22"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="4" y="5.5" width="16" height="15" rx="2" />
+      <path d="M4 10h16" />
+      <path d="M8.5 3.5v4M15.5 3.5v4" />
+      <path d="M12 13v4M10 15h4" />
+    </svg>
+  );
+}
 
 // Formulario de un servicio. En edición rápida solo se muestran
 // nombre y descripción; el resto de campos no se tocan. onSave
@@ -419,6 +447,26 @@ function ServiciosContent() {
                     : "Sin anticipo"}
                 </span>
               </button>
+              {service.disabled ? (
+                <button
+                  type="button"
+                  className={`${styles.serviceMenuBtn} ${styles.serviceBookBtnDisabled}`}
+                  disabled
+                  aria-label={`No se puede generar cita con el servicio ${service.name}: ${service.disabledReason ?? "está deshabilitado"}`}
+                  title={`No se puede generar cita: ${service.disabledReason ?? "el servicio está deshabilitado"}`}
+                >
+                  <BookIcon />
+                </button>
+              ) : (
+                <Link
+                  href={`/negocio/${slug}/cita?servicio=${encodeURIComponent(service.id)}`}
+                  className={styles.serviceMenuBtn}
+                  aria-label={`Generar cita con el servicio ${service.name}`}
+                  title="Generar cita con este servicio"
+                >
+                  <BookIcon />
+                </Link>
+              )}
               <span
                 className={`${styles.serviceChevron} ${expanded ? styles.serviceChevronOpen : ""}`}
                 aria-hidden="true"

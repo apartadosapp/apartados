@@ -11,6 +11,9 @@
 // ?actor=business YA NO autoriza por sí solo (Fase 2): antes cualquiera
 // podía pasarlo y saltarse la agenda privada; ahora lo decide la sesión
 // y el param se ignora.
+// Con &serviceId= se ofrecen los huecos de ese servicio (selector de
+// Generar cita); sin el parámetro se ofrece el primer servicio
+// habilitado, como siempre en la página pública.
 import type { FastifyInstance } from "fastify";
 import { getFreeBusy, GoogleAuthExpiredError, overlaps } from "@apartados/google-calendar";
 import { resolveOptionalAuth } from "../middleware/auth";
@@ -25,9 +28,10 @@ import type { AppointmentStore } from "../store";
 
 export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore) {
   app.get("/availability", { preHandler: resolveOptionalAuth(store) }, async (req, reply) => {
-    const { slug, date } = req.query as {
+    const { slug, date, serviceId } = req.query as {
       slug?: string;
       date?: string;
+      serviceId?: string;
     };
     if (!slug || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return reply.status(400).send({ error: "slug y date=YYYY-MM-DD requeridos" });
@@ -43,12 +47,20 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
     }
     const services = await store.listServices(business.id);
     if (services.length === 0) return reply.status(404).send({ error: "Sin servicios" });
+    // Servicio pedido explícitamente: tiene que ser de este negocio.
+    // Uno inexistente o de otro negocio da el mismo 404, sin filtrar
+    // si existe en otro lado.
+    if (serviceId && !services.some((s) => s.id === serviceId)) {
+      return reply.status(404).send({ error: "Servicio no encontrado" });
+    }
     // Modo de anticipo por servicio (services/deposit.ts): un servicio
     // con anticipo que el negocio no puede cobrar queda deshabilitado
-    // y no ofrece huecos; los demás servicios siguen reservables. Se
-    // ofrece el primer servicio habilitado; si todos están
-    // deshabilitados, se devuelve el primero con su aviso para que la
-    // página pública se lo diga al cliente en vez de dejarlo reservar.
+    // y no ofrece huecos; los demás servicios siguen reservables. Sin
+    // serviceId se ofrece el primer servicio habilitado; si todos
+    // están deshabilitados, se devuelve el primero con su aviso para
+    // que la página pública se lo diga al cliente en vez de dejarlo
+    // reservar. Con serviceId manda ese servicio, aunque esté
+    // deshabilitado: se devuelve con su aviso y sin huecos.
     const account = services.some((s) => s.depositAmount > 0)
       ? await resolveBankAccount(store, business.id)
       : undefined;
@@ -56,8 +68,9 @@ export function availabilityRoutes(app: FastifyInstance, store: AppointmentStore
       service: s,
       state: depositStateForAccount(account, s.depositAmount),
     }));
-    const chosen =
-      serviceStates.find(({ state }) => !state.disabled) ?? serviceStates[0];
+    const chosen = serviceId
+      ? serviceStates.find(({ service: s }) => s.id === serviceId)!
+      : (serviceStates.find(({ state }) => !state.disabled) ?? serviceStates[0]);
     const service = chosen.service;
     const requiresDeposit = chosen.state.requiresDeposit;
     const serviceDisabled = chosen.state.disabled;
