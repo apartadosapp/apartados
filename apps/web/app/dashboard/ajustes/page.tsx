@@ -7,6 +7,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "../../../components/landing/secondary.module.css";
+import InstallApp from "../../../components/install-app";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
@@ -84,6 +85,7 @@ function GeneralSettingsContent() {
                 </Link>
               </div>
             </section>
+            <InstallApp />
           </>
         )}
       </div>

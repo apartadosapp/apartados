@@ -175,3 +175,19 @@ puntos trae la edición rápida del nombre y Borrar.
   guarda la cita en su cuenta si quiere, y ve la confirmación.
 - **`/cliente`**: su tarjeta de lealtad (entra con Google): visitas,
   progreso, recompensas e historial, con re-reserva en un toque.
+
+## 9. Instalar Apartados en el teléfono
+
+Apartados se puede instalar como app desde el navegador, sin pasar por
+una tienda:
+
+- **Android (Chrome)**: al entrar a Apartados, el navegador sugiere
+  «Instalar app». También está el botón **Instalar app** en **Ajustes**
+  del dashboard.
+- **iPhone (Safari)**: toca **Compartir** y luego **Agregar a pantalla
+  de inicio**.
+
+Ya instalada, abre directo en tu dashboard (si no tienes sesión, te
+pide entrar con Google primero) y se actualiza sola: siempre ves la
+versión más reciente. Necesita conexión a internet para mostrar tu
+agenda; no guarda datos del negocio en el teléfono.
