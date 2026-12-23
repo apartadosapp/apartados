@@ -347,14 +347,18 @@ textarea.input {
   margin: 0;
 }
 
-/* Nombre del negocio sobre el título de cada sección del dashboard. */
+/* Nombre del negocio sobre el título de cada sección del dashboard.
+   Sans del sistema (la misma del layout global) para que se lea bien
+   en pequeño, en el color de acento. */
 .appEyebrow {
   margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 13px;
+  font-weight: 700;
   line-height: 1.5;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--apt-text-body);
+  color: var(--apt-accent);
   overflow-wrap: anywhere;
 }
 
