@@ -347,6 +347,17 @@ textarea.input {
   margin: 0;
 }
 
+/* Nombre del negocio sobre el título de cada sección del dashboard. */
+.appEyebrow {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--apt-text-body);
+  overflow-wrap: anywhere;
+}
+
 .appSubtitle {
   font-size: 18px;
   line-height: 27px;

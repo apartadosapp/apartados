@@ -431,7 +431,10 @@ function FidelidadContent() {
 
   return (
     <div className={styles.app}>
-      <h1 className={styles.appTitle}>Fidelidad — {businessName || slug}</h1>
+      <div className={styles.appTitleRow}>
+        <p className={styles.appEyebrow}>{businessName || slug}</p>
+        <h1 className={styles.appTitle}>Fidelidad</h1>
+      </div>
       <p className={styles.appSubtitle}>
         Premia a quien vuelve: cada campaña se asigna a uno o varios
         servicios y el progreso de tus clientes es por campaña. Si al pagar

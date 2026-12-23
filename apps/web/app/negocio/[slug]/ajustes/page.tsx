@@ -261,7 +261,10 @@ function BusinessSettingsContent() {
   return (
     <>
       <div className={styles.app}>
-        <h1 className={styles.appTitle}>Gestionar negocio — {business?.name ?? slug}</h1>
+        <div className={styles.appTitleRow}>
+          <p className={styles.appEyebrow}>{business?.name ?? slug}</p>
+          <h1 className={styles.appTitle}>Gestionar negocio</h1>
+        </div>
         {loadError && <p className={styles.error}>{loadError}</p>}
         {calendarStatus === "connected" && (
           <p className={`${styles.notice} ${styles.noticeOk}`}>Calendario conectado ✓</p>

@@ -359,7 +359,10 @@ function ServiciosContent() {
 
   return (
     <div className={styles.app}>
-      <h1 className={styles.appTitle}>Servicios — {businessName || slug}</h1>
+      <div className={styles.appTitleRow}>
+        <p className={styles.appEyebrow}>{businessName || slug}</p>
+        <h1 className={styles.appTitle}>Servicios</h1>
+      </div>
       <p className={styles.appSubtitle}>
         Toca un servicio para gestionarlo. La descripción se muestra en tu
         página pública de reserva.
