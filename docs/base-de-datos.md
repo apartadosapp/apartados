@@ -28,7 +28,7 @@ y se verifica con `diff`).
 
 ## 3. Migraciones
 
-En `packages/db/prisma/migrations/` (6 hasta ahora):
+En `packages/db/prisma/migrations/` (9 hasta ahora):
 
 | Migración | Qué trae |
 | --- | --- |
@@ -38,6 +38,9 @@ En `packages/db/prisma/migrations/` (6 hasta ahora):
 | `20261126124500_pey_bank_account` | `PeyBankAccount` (cuenta de pagos por negocio) |
 | `20261202103000_lealtad_v1` | `User.phone`, `Appointment.customerUserId` + `discountAmount`, `LoyaltyCampaign`, `LoyaltyRedemption` |
 | `20261202110000_citas_reclamables` | `Appointment.customerUserId` con `IF NOT EXISTS` (aplica limpio en prod, donde la migración de lealtad ya creó la columna, y en bases nuevas) |
+| `20261211160000_horario_servicio_periodos` | Horario de servicio y periodos en `Business` |
+| `20261222154500_descripcion_servicio` | `Service.description` |
+| `20261223110000_campanas_fidelidad_servicios` | Varias campañas por negocio: `LoyaltyCampaign.name`, fuera el único de `businessId`, tabla `LoyaltyCampaignService`, `Appointment.loyaltyCampaignId`; la campaña existente queda asignada a todos los servicios actuales de su negocio |
 
 ### Cómo se aplican
 
@@ -63,7 +66,7 @@ antes del deploy (detalle en [`deploy-render.md`](deploy-render.md) paso
 > junto a él, que no existe: hay que pasar `--schema prisma/schema.prisma`
 > como arriba.
 
-## 4. Los 10 modelos y sus relaciones
+## 4. Los modelos y sus relaciones
 
 Esquema en `packages/db/schema.prisma`. `Appointment` une todo: negocio,
 servicio, cliente, pago, evento de Google y recompensa de lealtad.
@@ -72,13 +75,13 @@ servicio, cliente, pago, evento de Google y recompensa de lealtad.
 | --- | --- |
 | `User` | Identidad por `googleSub` (único); nunca el email. 1 dueño → N `Business`; N `Session`; N `LoyaltyRedemption`; N `Appointment` como cliente (`customerAppointments`) |
 | `Session` | Sesión opaca: `tokenHash` SHA-256 (único) + `expiresAt`. `userId` con índice; borrado en cascada con el usuario |
-| `Business` | `slug` único; `agendaVisibility` (`public`/`private`, default `public`); `ownerId` requerido. 1:1 con `GoogleAccount`, `PeyBankAccount` y `LoyaltyCampaign`; 1:N con `Service` y `Appointment` |
+| `Business` | `slug` único; `agendaVisibility` (`public`/`private`, default `public`); `ownerId` requerido. 1:1 con `GoogleAccount` y `PeyBankAccount`; 1:N con `Service`, `Appointment` y `LoyaltyCampaign` |
 | `Service` | Nombre, `durationMin`, `depositAmount` (MXN). Pertenece a un negocio |
-| `Appointment` | `status` (`hold`/`confirmed`/`released`/`cancelled`, texto libre), `startAt`/`endAt`, `numRef` único (7 dígitos), `googleEventId`, `peyQrId`, `transactionId`, `customerName`/`customerPhone`, `customerUserId` (null = sin cuenta; `onDelete: SetNull`, con índice), `discountAmount`, `expiresAt`. 1:N con `Payment`; 1:1 con `LoyaltyRedemption` |
+| `Appointment` | `status` (`hold`/`confirmed`/`released`/`cancelled`, texto libre), `startAt`/`endAt`, `numRef` único (7 dígitos), `googleEventId`, `peyQrId`, `transactionId`, `customerName`/`customerPhone`, `customerUserId` (null = sin cuenta; `onDelete: SetNull`, con índice), `discountAmount`, `loyaltyCampaignId` (campaña que dio el descuento; `onDelete: SetNull`), `expiresAt`. 1:N con `Payment`; 1:1 con `LoyaltyRedemption` |
 | `Payment` | `appointmentId`, `amount`, `numRef` (la referencia de la cita), `transactionId`, `codiQrId`, `status` (`pending`/`paid`), `datePaid` |
 | `GoogleAccount` | 1:1 con el negocio (`businessId` único): `calendarId`, `accessToken`, `refreshToken` cifrado (texto `v1:...`, ver [`google-calendar.md`](google-calendar.md) §3) |
 | `PeyBankAccount` | 1:1 con el negocio: `peyBankAccountId` (ULID de Pey, único), `alias`, `status` (`PENDING`/`PROCESSING`/`ACTIVE`/`ERROR`), `holderName`, `clabeLast4`, `errorMessage`. La CLABE completa nunca se guarda (ver [`pagos-pey-codi.md`](pagos-pey-codi.md) §2) |
-| `LoyaltyCampaign` | 1:1 con el negocio (`businessId` único): `visitsRequired`, `rewardType` (en v1 solo `deposit_percent`), `rewardPercent`, `active` |
+| `LoyaltyCampaign` | Varias por negocio (`businessId` con índice): `name`, `visitsRequired`, `rewardType` (solo `deposit_percent`), `rewardPercent`, `active`. Asignada a uno o varios servicios vía `LoyaltyCampaignService` (muchos a muchos, cascada en ambos lados) |
 | `LoyaltyRedemption` | `campaignId`, `customerUserId` (con índice), `appointmentId` **único** (una redemption por cita: es lo que hace idempotente el registro al confirmar), `rewardType`, `amountDiscounted` |
 
 Los borrados en cascada de Prisma (`onDelete: Cascade`) cubren sesiones,

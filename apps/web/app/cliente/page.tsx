@@ -1,5 +1,6 @@
-// Tarjeta de lealtad del cliente (lealtad v1): su progreso, sus
-// recompensas aplicables y su historial, por negocio. La primera cita
+// Tarjeta de fidelidad del cliente: su progreso en cada campaña
+// activa, sus recompensas aplicables y su historial, por negocio. La
+// primera cita
 // sigue siendo sin cuenta; la cuenta es para el que vuelve.
 // Sin sesión, a /login. Si falta el teléfono, primero se pide solo eso
 // (nombre prellenado con el de Google, editable). Sin foto de perfil.
@@ -23,17 +24,20 @@ interface ClienteAppointment {
   depositAmount: number;
   serviceName: string;
 }
+interface ClienteCampaign {
+  id: string;
+  name: string;
+  visitsRequired: number;
+  rewardType: string;
+  rewardPercent: number | null;
+  active: boolean;
+  serviceNames: string[];
+  visits: number;
+  rewardApplicable: boolean;
+}
 interface ClienteNegocio {
   business: { id: string; slug: string; name: string };
-  campaign: {
-    visitsRequired: number;
-    rewardType: string;
-    rewardPercent: number | null;
-    active: boolean;
-  } | null;
-  visits: number;
-  visitsRequired: number;
-  rewardApplicable: boolean;
+  campaigns: ClienteCampaign[];
   appointments: ClienteAppointment[];
 }
 interface ClienteData {
@@ -206,29 +210,45 @@ function ClienteContent() {
         {data.negocios.map((n) => (
           <section key={n.business.id} className={styles.card}>
             <h2 className={styles.cardTitle}>{n.business.name}</h2>
-            {n.campaign && n.campaign.active ? (
-              <>
-                <p className={styles.kv}>
-                  Visitas: <strong>{n.visits} de {n.campaign.visitsRequired}</strong>
-                  {" · "}
-                  {n.rewardApplicable
-                    ? "¡Ya tienes recompensa!"
-                    : `te faltan ${n.campaign.visitsRequired - n.visits} para tu recompensa`}
-                </p>
-                {n.rewardApplicable ? (
-                  <p className={`${styles.notice} ${styles.noticeOk}`}>
-                    ¡Tienes una recompensa! {n.campaign.rewardPercent}% de descuento en el anticipo
-                    de tu próxima cita. Se aplica sola al reservar.
+            {n.campaigns.length > 0 ? (
+              n.campaigns.map((campaign) => (
+                <div key={campaign.id} className={styles.campaignProgress}>
+                  <p className={styles.kv}>
+                    <strong>{campaign.name}</strong>
+                    {campaign.serviceNames.length > 0
+                      ? ` · cuenta en: ${campaign.serviceNames.join(", ")}`
+                      : ""}
                   </p>
-                ) : (
-                  <p>
-                    Al llegar a {n.campaign.visitsRequired} visitas confirmadas:{" "}
-                    {n.campaign.rewardPercent}% de descuento en tu próximo anticipo.
+                  <p className={styles.kv}>
+                    Visitas:{" "}
+                    <strong>
+                      {campaign.visits} de {campaign.visitsRequired}
+                    </strong>
+                    {" · "}
+                    {campaign.rewardApplicable
+                      ? "¡Ya tienes recompensa!"
+                      : `te faltan ${campaign.visitsRequired - campaign.visits} para tu recompensa`}
                   </p>
-                )}
-              </>
+                  {campaign.rewardApplicable ? (
+                    <p className={`${styles.notice} ${styles.noticeOk}`}>
+                      ¡Tienes una recompensa! {campaign.rewardPercent}% de
+                      descuento en el anticipo de tu próxima cita de{" "}
+                      {campaign.serviceNames.length > 0
+                        ? campaign.serviceNames.join(" o ")
+                        : "este negocio"}
+                      . Se aplica sola al reservar.
+                    </p>
+                  ) : (
+                    <p>
+                      Al llegar a {campaign.visitsRequired} visitas
+                      confirmadas: {campaign.rewardPercent}% de descuento en
+                      tu próximo anticipo.
+                    </p>
+                  )}
+                </div>
+              ))
             ) : (
-              <p>Este negocio aún no tiene campaña de lealtad.</p>
+              <p>Este negocio aún no tiene campaña de fidelidad.</p>
             )}
             <p className={styles.btnRow}>
               <a className={`${styles.btnLink} ${styles.btnLinkAccent}`} href={`/b/${n.business.slug}`}>

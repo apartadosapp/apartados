@@ -66,9 +66,10 @@ export default function ConfirmPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [notFound, setNotFound] = useState(false);
-  // Recompensa de lealtad aplicada al QR (viene en la respuesta de
-  // POST /payments). null = sin descuento.
+  // Recompensa de fidelidad aplicada al QR (viene en la respuesta de
+  // POST /payments, con la campaña que la dio). null = sin descuento.
   const [reward, setReward] = useState<{
+    campaignName?: string;
     percent: number;
     discountAmount: number;
     effectiveAmount: number;
@@ -380,7 +381,9 @@ export default function ConfirmPage() {
               <h2 className={styles.cardTitle}>Paga tu anticipo</h2>
               {reward && (
                 <p className={`${styles.notice} ${styles.noticeOk}`}>
-                  Recompensa aplicada: {reward.percent}% de descuento — pagas $
+                  Recompensa aplicada
+                  {reward.campaignName ? ` (${reward.campaignName})` : ""}:{" "}
+                  {reward.percent}% de descuento — pagas $
                   {reward.effectiveAmount} en vez de ${service?.depositAmount ?? reward.effectiveAmount + reward.discountAmount}.
                 </p>
               )}

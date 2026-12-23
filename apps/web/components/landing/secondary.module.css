@@ -948,3 +948,57 @@ select.input {
     flex: 1 1 100%;
   }
 }
+
+/* ---------- Página de Fidelidad: servicios asignados a la campaña --- */
+
+.campaignServices {
+  border: 1px solid var(--apt-border);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.campaignServicesLegend {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--apt-text-main);
+  padding: 0 6px;
+}
+
+.campaignServiceOption {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--apt-text-main);
+  cursor: pointer;
+}
+
+.campaignServiceOption input {
+  margin-top: 4px;
+  accent-color: var(--apt-accent);
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+
+/* Progreso de cada campaña en la tarjeta del cliente (/cliente). */
+.campaignProgress {
+  border-top: 1px solid var(--apt-border);
+  padding-top: 12px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.campaignProgress:first-of-type {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
+}

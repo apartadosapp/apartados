@@ -1,5 +1,6 @@
 // Gestionar negocio (issue #49): agenda pública/privada, calendario,
-// datos, horario de servicio, cuenta de pagos, Fidelidad y eliminar.
+// datos, horario de servicio, cuenta de pagos, enlace a Fidelidad y
+// eliminar. Las campañas se gestionan en /negocio/[slug]/fidelidad.
 // La cita manual vive en /negocio/[slug]/cita (ManualBooking).
 // La web NUNCA toca Pey ni Google directo: solo llama a apps/api.
 // Auth Fase 2: con sesión (redirect a /login en 401, mensaje de negocio

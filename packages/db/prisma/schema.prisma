@@ -77,8 +77,9 @@ model Business {
   // Cuenta de pagos Pey (CoDi): 1:1, opcional. La CLABE completa NUNCA
   // se guarda: solo el id de Pey + los últimos 4 dígitos (ver modelo).
   bankAccount PeyBankAccount?
-  // Campaña de lealtad del negocio (v1): una activa por negocio.
-  loyaltyCampaign LoyaltyCampaign?
+  // Campañas de fidelidad del negocio: puede tener varias a la vez,
+  // cada una asignada a uno o varios servicios (LoyaltyCampaignService).
+  loyaltyCampaigns LoyaltyCampaign[]
   createdAt DateTime      @default(now())
 
   @@index([ownerId])
@@ -95,6 +96,8 @@ model Service {
   durationMin    Int
   depositAmount  Int           // MXN, p. ej. 50 para la demo
   appointments   Appointment[]
+  // Campañas de fidelidad asignadas a este servicio.
+  campaignServices LoyaltyCampaignService[]
 }
 
 model Appointment {
@@ -124,6 +127,12 @@ model Appointment {
   // POST /payments cuando aplica el %; el webhook lo usa para registrar
   // la redemption al confirmar). null = sin descuento.
   discountAmount Int?
+  // Campaña que dio el descuento de esta cita (lo pone POST /payments
+  // junto a discountAmount; el webhook registra la redemption contra
+  // ella al confirmar). SetNull: borrar la campaña no borra la cita ni
+  // su descuento histórico.
+  loyaltyCampaignId String?
+  loyaltyCampaign   LoyaltyCampaign? @relation(fields: [loyaltyCampaignId], references: [id], onDelete: SetNull)
   loyaltyRedemption LoyaltyRedemption?
   payments       Payment[]
   createdAt      DateTime @default(now())
@@ -182,28 +191,52 @@ model PeyBankAccount {
   updatedAt        DateTime @updatedAt
 }
 
-// Lealtad v1 — cuentas de clientes (solo lo básico).
-// Una campaña activa por negocio: N visitas confirmadas → % de
-// descuento sobre el anticipo de la siguiente cita. El progreso es
-// derivado (citas confirmed desde la última redemption), sin contadores
-// ni tabla de progreso. En v1 el único rewardType es "deposit_percent"
-// (el "anticipo gratis" quedó fuera por decisión de alcance).
+// Fidelidad — cuentas de clientes y campañas por servicio.
+// Un negocio puede tener varias campañas a la vez; cada una se asigna
+// a uno o varios servicios (LoyaltyCampaignService) y todas tienen la
+// misma prioridad: si varias aplican al pagar un anticipo, se usa la
+// de mayor descuento y solo esa se quema. N visitas confirmadas de
+// los servicios asignados → % de descuento sobre el anticipo. El
+// progreso es derivado (citas confirmed desde la última redemption de
+// esa campaña), sin contadores ni tabla de progreso. El único
+// rewardType es "deposit_percent" (el "anticipo gratis" quedó fuera
+// por decisión de alcance).
 model LoyaltyCampaign {
   id             String   @id @default(cuid())
-  businessId     String   @unique
+  businessId     String
   business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name           String   @default("Campaña de fidelidad")
   visitsRequired Int
-  rewardType     String   // en v1 solo "deposit_percent"
+  rewardType     String   // solo "deposit_percent"
   rewardPercent  Int?     // solo para "deposit_percent"
   active         Boolean  @default(true)
+  services       LoyaltyCampaignService[]
   redemptions    LoyaltyRedemption[]
+  // Citas cuyo descuento salió de esta campaña (Appointment.loyaltyCampaignId).
+  discountAppointments Appointment[]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+
+  @@index([businessId])
+}
+
+// Asignación campaña ↔ servicio (muchos a muchos). Borrar la campaña o
+// el servicio borra solo la asignación; una campaña puede quedar sin
+// servicios si se borran todos los suyos, y entonces no aplica a nada
+// hasta que el dueño le asigne otro.
+model LoyaltyCampaignService {
+  campaignId String
+  campaign   LoyaltyCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  serviceId  String
+  service    Service         @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, serviceId])
+  @@index([serviceId])
 }
 
 // Una fila por recompensa usada: auditoría mínima y reinicio del
-// progreso (las visitas se cuentan desde la última redemption de ese
-// cliente en ese negocio).
+// progreso de esa campaña (las visitas se cuentan desde su última
+// redemption; las demás campañas conservan su progreso).
 model LoyaltyRedemption {
   id               String          @id @default(cuid())
   campaignId       String

@@ -93,7 +93,8 @@ de integración menciona ~5 días hábiles como referencia, no como regla.
 [`flujo-reserva.md`](flujo-reserva.md) §4). Recibe `appointmentId` y un
 `amount` opcional (para la prueba técnica de $0.01 MXN: Pey no tiene
 sandbox). Sin `amount`, cobra el anticipo de la cita, con el descuento de
-lealtad si aplica (ver [`clientes-lealtad.md`](clientes-lealtad.md) §6).
+fidelidad si aplica en una campaña asignada a ese servicio (ver
+[`clientes-lealtad.md`](clientes-lealtad.md) §6).
 Responde **201** con la cita, el QR, `qrPayload`, la recompensa aplicada
 (`reward`) y `bankAccountStatus`.
 
@@ -167,7 +168,8 @@ tipos se ignoran con `{ ok: true, ignored: <type> }`.
    `apps/api/src/services/confirm.ts`): marca el pago como `paid` con su
    `transactionId` y `datePaid`, pasa la cita de `hold` a `confirmed` y
    confirma el evento en Google. Si la cita trae `discountAmount`, registra
-   la `LoyaltyRedemption` y el progreso del cliente se reinicia.
+   la `LoyaltyRedemption` contra la campaña de `loyaltyCampaignId` y el
+   progreso de esa campaña se reinicia.
 4. Es **idempotente**: si el webhook llega duplicado y la cita ya está
    confirmada, no se vuelve a tocar Google ni se duplica nada.
 

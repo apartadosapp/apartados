@@ -1,7 +1,9 @@
-// GET /cliente/citas — tarjeta de lealtad del cliente (lealtad v1).
-// Solo sus citas, agrupadas por negocio, con la campaña de cada uno y su
-// progreso. El negocio nunca ve el email del cliente: aquí solo sale
-// nombre, teléfono y visitas del lado del negocio (en su propia vista).
+// GET /cliente/citas — tarjeta de fidelidad del cliente.
+// Solo sus citas, agrupadas por negocio, con el progreso de cada
+// campaña activa de ese negocio (nombre, visitas, servicios que
+// cuentan y si ya tiene recompensa). El negocio nunca ve el email del
+// cliente: aquí solo sale nombre, teléfono y visitas del lado del
+// negocio (en su propia vista).
 // 401 sin sesión (la web redirige a /login?next=/cliente).
 import type { FastifyInstance } from "fastify";
 import { requireAuth } from "../middleware/auth";
@@ -21,6 +23,9 @@ export function clienteRoutes(app: FastifyInstance, store: AppointmentStore) {
       const business = await store.getBusiness(businessId);
       if (!business) continue;
       const summary = await getBusinessLoyaltySummary(store, businessId, user.id);
+      const serviceNameById = new Map(
+        (await store.listServices(businessId)).map((s) => [s.id, s.name]),
+      );
       const appointments = mine
         .filter((a) => a.businessId === businessId)
         .sort((a, b) => b.startAt.localeCompare(a.startAt));
@@ -37,17 +42,21 @@ export function clienteRoutes(app: FastifyInstance, store: AppointmentStore) {
       }
       negocios.push({
         business: { id: business.id, slug: business.slug, name: business.name },
-        campaign: summary.campaign
-          ? {
-              visitsRequired: summary.campaign.visitsRequired,
-              rewardType: summary.campaign.rewardType,
-              rewardPercent: summary.campaign.rewardPercent,
-              active: summary.campaign.active,
-            }
-          : null,
-        visits: summary.visits,
-        visitsRequired: summary.visitsRequired,
-        rewardApplicable: summary.rewardApplicable,
+        // Una entrada por campaña activa, con su propio progreso. Sin
+        // campañas activas va vacía y la tarjeta no muestra progreso.
+        campaigns: summary.campaigns.map((progress) => ({
+          id: progress.campaign.id,
+          name: progress.campaign.name,
+          visitsRequired: progress.campaign.visitsRequired,
+          rewardType: progress.campaign.rewardType,
+          rewardPercent: progress.campaign.rewardPercent,
+          active: progress.campaign.active,
+          serviceNames: progress.campaign.serviceIds
+            .map((id) => serviceNameById.get(id))
+            .filter((name): name is string => Boolean(name)),
+          visits: progress.visits,
+          rewardApplicable: progress.rewardApplicable,
+        })),
         appointments: withService,
       });
     }
