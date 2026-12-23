@@ -51,7 +51,7 @@ El modo de anticipo de cada servicio lo decide
   cita manual (`POST /appointments/:id/confirm`). Entrar al link nunca
   confirma nada por sí solo; la cita manual nace en `hold` (60 min) y
   su evento de Google se confirma recién con el botón, diciendo "sin
-  anticipo". La recompensa de lealtad no se quema: el descuento de
+  anticipo". La recompensa de fidelidad no se quema: el descuento de
   anticipo no aplica cuando no hay anticipo.
 - **Deshabilitado**: anticipo mayor a $0 sin forma de cobrarlo (sin
   cuenta de pagos conectada, en validación, rechazada, o Pey ya
@@ -149,12 +149,14 @@ La cita manual nace sin cuenta: el cliente la reclama después (ver §7).
    vincula antes de generar el QR** (mismo efecto que reclamarla; el link de
    la cita ya es la credencial que autoriza pagarla). No se roba una cita ya
    reclamada por otro.
-3. Calcula el monto: si el cliente tiene una recompensa de lealtad aplicable
-   (una campaña activa del negocio: **10% de descuento en el anticipo tras 3
-   visitas confirmadas**), el QR sale por el monto con descuento y la cita
-   guarda `discountAmount` ($50 → $45 en la demo). El canje NO se registra
-   aquí: se registra al confirmar (ver §5), para no quemar la recompensa de
-   un cliente que nunca paga.
+3. Calcula el monto: si el cliente tiene una recompensa de fidelidad
+   aplicable en una campaña activa asignada a ese servicio (en la demo:
+   **10% de descuento en el anticipo tras 3 visitas confirmadas**), el QR
+   sale por el monto con descuento y la cita guarda `discountAmount` +
+   `loyaltyCampaignId` ($50 → $45 en la demo). Si aplican varias campañas
+   se usa la de mayor descuento (todas tienen la misma prioridad). El
+   canje NO se registra aquí: se registra al confirmar (ver §5), para no
+   quemar la recompensa de un cliente que nunca paga.
 4. Crea el QR en Pey (`createPeyQr` de `@apartados/pey`) con el `numRef` de
    la cita. Aquí la cuenta bancaria ya está **activa** (sin ella el servicio
    estaría deshabilitado, ver arriba), así que el QR se crea con su
@@ -195,8 +197,9 @@ La cita manual nace sin cuenta: el cliente la reclama después (ver §7).
    - Pasa la cita de `hold` a **`confirmed`**.
    - Confirma el evento en Google (`confirmEvent`): el evento que nació "en
      espera" pasa a confirmado en el calendario del negocio.
-   - Si la cita trae `discountAmount`, registra el `LoyaltyRedemption` y el
-     progreso de visitas del cliente se reinicia.
+   - Si la cita trae `discountAmount`, registra el `LoyaltyRedemption`
+     contra la campaña de `loyaltyCampaignId` y el progreso de esa
+     campaña se reinicia; las demás conservan el suyo.
    - Es **idempotente**: si el webhook llega duplicado y la cita ya está
      confirmada, no se vuelve a tocar Google ni se duplica nada.
 3. Si Google falla al confirmar (p. ej. token caducado), el pago **sí queda

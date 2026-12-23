@@ -128,7 +128,7 @@ cuenta. No hay un plazo oficial de validación: la página dice
   configuras nada, tu horario es de 10:00 a 18:00 con citas cada hora.
 - **Eliminar el negocio**: en la zona de peligro de la misma página, en
   dos pasos (botón → "¿Seguro?" → se borra). Borra servicios, citas y
-  pagos, la conexión de Google, la cuenta de pagos y la campaña de
+  pagos, la conexión de Google, la cuenta de pagos y las campañas de
   fidelidad, y borra los eventos de Google de las citas (si Google
   falla, el negocio se borra igual). **No se puede deshacer.** La cuenta
   en Pey queda registrada allá (no hay baja en Pey), pero ya no se puede
@@ -136,18 +136,31 @@ cuenta. No hay un plazo oficial de validación: la página dice
 
 ## 7. Fidelidad: premia a quien vuelve
 
-En `/negocio/[slug]`, sección "Fidelidad". Creas **una campaña activa**:
-cuántas visitas confirmadas hacen falta y qué % de descuento sobre el
-anticipo se lleva el cliente (de 1 a 20 visitas, de 1 a 90%).
+En la pestaña **Fidelidad** de tu negocio (`/negocio/[slug]/fidelidad`).
+Puedes tener **varias campañas a la vez**; cada una lleva nombre, cuántas
+visitas confirmadas hacen falta, qué % de descuento sobre el anticipo se
+lleva el cliente (de 1 a 20 visitas, de 1 a 90%) y **a qué servicios se
+asigna** (uno o varios). Toca una campaña para editarla; el menú de tres
+puntos trae la edición rápida del nombre y Borrar.
 
+- Solo cuentan las visitas confirmadas de los servicios asignados a cada
+  campaña, y el progreso del cliente es **por campaña**: una visita puede
+  contar para varias si comparten el servicio.
 - El descuento se aplica solo en el anticipo, automático al pagar: con
-  10% tras 3 visitas, un anticipo de $50 sale en $45.
+  10% tras 3 visitas, un anticipo de $50 sale en $45. Si al pagar aplican
+  varias campañas, se usa **la de mayor descuento** y solo esa se quema;
+  las demás conservan su progreso. Sin anticipo no se aplica ni se quema
+  ninguna recompensa.
 - **El descuento lo absorbes tú como negocio**, salvo que Apartados mismo
   haga una promoción.
-- Cuando el cliente usa su recompensa, su progreso vuelve a cero y empieza
-  de nuevo.
-- El cliente ve su tarjeta en `/cliente`: visitas, cuánto le falta y su
-  historial. Solo ve los negocios donde ya tiene citas.
+- Cuando el cliente usa una recompensa, el progreso de esa campaña vuelve
+  a cero y empieza de nuevo.
+- Una campaña pausada no se aplica ni se muestra al cliente, pero el
+  progreso acumulado se conserva. Borrar una campaña borra también su
+  historial de recompensas y el progreso acumulado en ella.
+- El cliente ve su tarjeta en `/cliente`: el progreso de cada campaña
+  activa, cuánto le falta y su historial. Solo ve los negocios donde ya
+  tiene citas.
 
 ## 8. Qué ve el cliente
 

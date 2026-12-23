@@ -100,6 +100,10 @@ export interface AppointmentRecord {
   // MXN descontados por recompensa en esta cita (lo pone POST /payments;
   // el webhook lo usa para registrar la redemption al confirmar).
   discountAmount: number | null;
+  // Campaña que dio ese descuento (también lo pone POST /payments).
+  // null = sin descuento, cita anterior a las campañas por servicio, o
+  // la campaña se borró después (en Prisma la FK es SET NULL).
+  loyaltyCampaignId: string | null;
   expiresAt: string;
   createdAt: string;
 }
@@ -124,22 +128,29 @@ export interface PeyBankAccountRecord {
   updatedAt: string;
 }
 
-// Lealtad v1 — campaña por negocio (una activa por negocio).
-// rewardType en v1 solo es "deposit_percent": % de descuento sobre el
-// anticipo de la siguiente cita tras N visitas confirmadas.
+// Fidelidad — campaña asignada a uno o varios servicios. Un negocio
+// puede tener varias a la vez, todas con la misma prioridad.
+// rewardType solo es "deposit_percent": % de descuento sobre el
+// anticipo tras N visitas confirmadas de los servicios asignados.
 export interface LoyaltyCampaignRecord {
   id: string;
   businessId: string;
+  name: string;
   visitsRequired: number;
   rewardType: string;
   rewardPercent: number | null;
   active: boolean;
+  // Servicios asignados (ids del mismo negocio). Puede quedar vacío si
+  // se borran todos sus servicios: entonces no aplica a nada hasta que
+  // el dueño le asigne otro.
+  serviceIds: string[];
   createdAt: string;
   updatedAt: string;
 }
 
-// Lealtad v1 — una fila por recompensa usada (auditoría mínima y
-// reinicio del progreso: las visitas se cuentan desde la última).
+// Fidelidad — una fila por recompensa usada (auditoría mínima y
+// reinicio del progreso de esa campaña: las visitas se cuentan desde
+// su última redemption).
 export interface LoyaltyRedemptionRecord {
   id: string;
   campaignId: string;
@@ -184,7 +195,7 @@ export interface AppointmentStore {
   // eventos de Google de esas citas los borra antes el endpoint
   // DELETE (best effort), igual que al borrar el negocio.
   deleteService(id: string): Promise<void>;
-  createAppointment(a: Omit<AppointmentRecord, "id" | "createdAt" | "numRef"> & { id?: string; numRef?: string }): Promise<AppointmentRecord>;
+  createAppointment(a: Omit<AppointmentRecord, "id" | "createdAt" | "numRef" | "loyaltyCampaignId"> & { id?: string; numRef?: string; loyaltyCampaignId?: string | null }): Promise<AppointmentRecord>;
   getAppointment(id: string): Promise<AppointmentRecord | undefined>;
   getAppointmentByNumRef(numRef: string): Promise<AppointmentRecord | undefined>;
   updateAppointment(id: string, patch: Partial<AppointmentRecord>): Promise<AppointmentRecord | undefined>;
@@ -203,9 +214,21 @@ export interface AppointmentStore {
   // Lealtad v1: completar el perfil del cliente tras el primer login
   // (nombre y teléfono). El teléfono nunca se pisa en el upsert de Google.
   updateUser(id: string, patch: Partial<Pick<UserRecord, "name" | "phone">>): Promise<UserRecord | undefined>;
-  // Lealtad v1: una campaña por negocio (upsert por businessId).
-  getCampaign(businessId: string): Promise<LoyaltyCampaignRecord | undefined>;
-  saveCampaign(c: Omit<LoyaltyCampaignRecord, "id" | "createdAt" | "updatedAt"> & { id?: string }): Promise<LoyaltyCampaignRecord>;
+  // Fidelidad: varias campañas por negocio, cada una asignada a uno o
+  // varios servicios. listCampaigns va en orden de creación.
+  listCampaigns(businessId: string): Promise<LoyaltyCampaignRecord[]>;
+  getCampaignById(id: string): Promise<LoyaltyCampaignRecord | undefined>;
+  createCampaign(c: Omit<LoyaltyCampaignRecord, "id" | "createdAt" | "updatedAt"> & { id?: string }): Promise<LoyaltyCampaignRecord>;
+  updateCampaign(
+    id: string,
+    patch: Partial<
+      Pick<LoyaltyCampaignRecord, "name" | "visitsRequired" | "rewardType" | "rewardPercent" | "active" | "serviceIds">
+    >,
+  ): Promise<LoyaltyCampaignRecord | undefined>;
+  // Borra la campaña, sus redemptions y sus asignaciones a servicios.
+  // Las citas conservan su discountAmount; su loyaltyCampaignId queda
+  // en null (en Prisma lo hace la FK SET NULL).
+  deleteCampaign(id: string): Promise<void>;
   // Citas de un cliente (historial y progreso de lealtad). businessId
   // opcional: sin él, todas sus citas.
   listAppointmentsByCustomer(customerUserId: string, businessId?: string): Promise<AppointmentRecord[]>;
@@ -228,8 +251,8 @@ export function createMemoryStore(): AppointmentStore {
   const sessions = new Map<string, SessionRecord>();
   // Cuenta de pagos Pey por negocio (1:1, clave = businessId).
   const bankAccounts = new Map<string, PeyBankAccountRecord>();
-  // Lealtad v1: una campaña por negocio (clave = businessId) y las
-  // recompensas usadas (clave = id).
+  // Fidelidad: campañas por id (varias por negocio) y recompensas
+  // usadas por id.
   const campaigns = new Map<string, LoyaltyCampaignRecord>();
   const redemptions = new Map<string, LoyaltyRedemptionRecord>();
   // Pey exige numRef numérico de hasta 7 dígitos: secuencial por cita.
@@ -264,19 +287,21 @@ export function createMemoryStore(): AppointmentStore {
     depositAmount: Number(process.env.DEMO_DEPOSIT_MXN ?? 50),
   };
   services.set(service.id, service);
-  // Campaña demo (decisión de Axel 2026-11-30): 10% de descuento en el
-  // anticipo tras 3 visitas confirmadas. En Prisma la crea el seed.
+  // Campaña demo: 10% de descuento en el anticipo tras 3 visitas
+  // confirmadas, asignada al servicio demo. En Prisma la crea el seed.
   const demoCampaign: LoyaltyCampaignRecord = {
     id: "cmp-barberia-demo",
     businessId: business.id,
+    name: "Campaña de fidelidad",
     visitsRequired: 3,
     rewardType: "deposit_percent",
     rewardPercent: 10,
     active: true,
+    serviceIds: [service.id],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
-  campaigns.set(business.id, demoCampaign);
+  campaigns.set(demoCampaign.id, demoCampaign);
 
   return {
     getBusinessBySlug: async (slug) =>
@@ -298,15 +323,14 @@ export function createMemoryStore(): AppointmentStore {
         if (s.businessId === id) services.delete(s.id);
       }
       bankAccounts.delete(id);
-      // Redenciones de la campaña de este negocio (el mapa de campañas
-      // va por businessId: hay que leerla antes de borrarla).
-      const campaign = campaigns.get(id);
-      if (campaign) {
+      // Campañas del negocio y sus redenciones.
+      for (const campaign of [...campaigns.values()]) {
+        if (campaign.businessId !== id) continue;
         for (const r of [...redemptions.values()]) {
           if (r.campaignId === campaign.id) redemptions.delete(r.id);
         }
+        campaigns.delete(campaign.id);
       }
-      campaigns.delete(id);
       businesses.delete(id);
     },
     getBankAccount: async (businessId) => bankAccounts.get(businessId),
@@ -357,18 +381,47 @@ export function createMemoryStore(): AppointmentStore {
       users.set(id, next);
       return next;
     },
-    getCampaign: async (businessId) => campaigns.get(businessId),
-    saveCampaign: async (c) => {
+    listCampaigns: async (businessId) =>
+      [...campaigns.values()]
+        .filter((c) => c.businessId === businessId)
+        .sort(
+          (a, b) =>
+            a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+        ),
+    getCampaignById: async (id) => campaigns.get(id),
+    createCampaign: async (c) => {
       const now = new Date().toISOString();
-      const existing = campaigns.get(c.businessId);
       const rec: LoyaltyCampaignRecord = {
         ...c,
-        id: c.id ?? existing?.id ?? crypto.randomUUID(),
-        createdAt: existing?.createdAt ?? now,
+        serviceIds: [...c.serviceIds],
+        id: c.id ?? crypto.randomUUID(),
+        createdAt: now,
         updatedAt: now,
       };
-      campaigns.set(c.businessId, rec);
+      campaigns.set(rec.id, rec);
       return rec;
+    },
+    updateCampaign: async (id, patch) => {
+      const existing = campaigns.get(id);
+      if (!existing) return undefined;
+      const rec: LoyaltyCampaignRecord = {
+        ...existing,
+        ...patch,
+        ...(patch.serviceIds ? { serviceIds: [...patch.serviceIds] } : {}),
+        updatedAt: new Date().toISOString(),
+      };
+      campaigns.set(id, rec);
+      return rec;
+    },
+    deleteCampaign: async (id) => {
+      for (const r of [...redemptions.values()]) {
+        if (r.campaignId === id) redemptions.delete(r.id);
+      }
+      // Las citas conservan el descuento histórico, sin campaña.
+      for (const a of appointments.values()) {
+        if (a.loyaltyCampaignId === id) a.loyaltyCampaignId = null;
+      }
+      campaigns.delete(id);
     },
     listAppointmentsByCustomer: async (customerUserId, businessId) =>
       [...appointments.values()]
@@ -380,7 +433,7 @@ export function createMemoryStore(): AppointmentStore {
       // La redención no guarda businessId: se filtra por su campaña.
       return list
         .filter((r) => {
-          const campaign = [...campaigns.values()].find((c) => c.id === r.campaignId);
+          const campaign = campaigns.get(r.campaignId);
           return campaign?.businessId === businessId;
         })
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -441,12 +494,19 @@ export function createMemoryStore(): AppointmentStore {
       for (const r of [...redemptions.values()]) {
         if (deletedAppointmentIds.has(r.appointmentId)) redemptions.delete(r.id);
       }
+      // La asignación campaña↔servicio se borra con el servicio (en
+      // Prisma es la cascada de LoyaltyCampaignService). Una campaña
+      // puede quedar sin servicios: deja de aplicar hasta reasignarla.
+      for (const campaign of campaigns.values()) {
+        campaign.serviceIds = campaign.serviceIds.filter((s) => s !== id);
+      }
       services.delete(id);
     },
     createAppointment: async (a) => {
       const rec: AppointmentRecord = {
         ...a,
         customerUserId: a.customerUserId ?? null,
+        loyaltyCampaignId: a.loyaltyCampaignId ?? null,
         id: a.id ?? crypto.randomUUID(),
         numRef: a.numRef ?? String(++nextNumRef),
         createdAt: new Date().toISOString(),

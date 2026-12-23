@@ -37,7 +37,7 @@ para el cliente, sin romper la idea central?
 
 ## Mediano plazo
 
-- **Lealtad v2.** Anticipo gratis como recompensa (confirmación directa sin QR), porcentaje de descuento sobre el servicio, puntos, varias campañas por negocio y promociones visibles para clientes nuevos: la v1 solo descuenta el anticipo tras cierto número de visitas, y la lealtad es el motivo para que el cliente vuelva al mismo negocio.
+- **Lealtad v2.** Anticipo gratis como recompensa (confirmación directa sin QR), porcentaje de descuento sobre el servicio, puntos y promociones visibles para clientes nuevos. Las varias campañas por negocio ya están: cada una se asigna a uno o varios servicios, todas con la misma prioridad, desde la pestaña Fidelidad.
 - **Fidelidad avanzada.** Sobre la lealtad v2, funciones para que el negocio retenga clientes sin perseguirlos a mano:
   - **Niveles de cliente (frecuente / VIP).** Beneficios por nivel según visitas o gasto acumulado, porque el cliente que viene cada semana no debería tratarse igual que el de primera vez.
   - **Puntos canjeables.** Puntos por visita asistida canjeables por descuento en el anticipo o en el servicio, con saldo visible en la cuenta del cliente: un progreso que se ve es un progreso que se completa.

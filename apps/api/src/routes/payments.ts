@@ -15,10 +15,13 @@
 // si al terminar la cita ya no está en hold, se devuelve 409
 // "hold_expired" y NO se muestra un QR de una hora ya liberada.
 //
-// Lealtad v1: si la cita es de un cliente con recompensa aplicable, el
-// QR sale por el monto con descuento (la respuesta trae `reward`) y el
-// descuento queda guardado en la cita para que el webhook registre la
-// redemption al confirmar.
+// Fidelidad: si la cita es de un cliente con recompensa aplicable en
+// una campaña asignada a ese servicio, el QR sale por el monto con
+// descuento (la respuesta trae `reward` con la campaña aplicada) y el
+// descuento + la campaña quedan guardados en la cita para que el
+// webhook registre la redemption contra ella al confirmar. Todas las
+// campañas tienen la misma prioridad: se aplica la de mayor descuento
+// (services/loyalty.ts).
 //
 // Servicio deshabilitado: si el anticipo no se puede cobrar (sin
 // cuenta de pagos activa), aquí NO se confirma sin cobro en silencio:
@@ -102,6 +105,8 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
     // cita es de un cliente con recompensa aplicable. El monto explícito
     // (prueba técnica $0.01) manda sobre el descuento.
     let reward: {
+      campaignId: string;
+      campaignName: string;
       percent: number;
       discountAmount: number;
       effectiveAmount: number;
@@ -113,10 +118,13 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
         appointment.businessId,
         appointment.customerUserId,
         appointment.depositAmount,
+        appointment.serviceId,
       );
       if (applicable) {
         amount = applicable.effectiveAmount;
         reward = {
+          campaignId: applicable.campaignId,
+          campaignName: applicable.campaignName,
           percent: applicable.rewardPercent,
           discountAmount: applicable.discountAmount,
           effectiveAmount: applicable.effectiveAmount,
@@ -203,7 +211,12 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
     }
     const updated = await store.updateAppointment(appointment.id, {
       depositAmount: amount,
-      ...(reward ? { discountAmount: reward.discountAmount } : {}),
+      ...(reward
+        ? {
+            discountAmount: reward.discountAmount,
+            loyaltyCampaignId: reward.campaignId,
+          }
+        : {}),
       peyQrId:
         typeof qr.id === "string"
           ? qr.id
@@ -215,7 +228,7 @@ export function paymentRoutes(app: FastifyInstance, store: AppointmentStore) {
       appointment: updated,
       qr,
       qrPayload: extractQrPayload(qr),
-      // Recompensa aplicada (lealtad v1): la web la muestra junto al QR.
+      // Recompensa aplicada (fidelidad): la web la muestra junto al QR.
       reward,
       // El anticipo cae directo en la cuenta del negocio.
       requiresDeposit: true,

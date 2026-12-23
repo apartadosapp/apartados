@@ -59,10 +59,12 @@ no tiene visitas no se muestran en v1.
 Cada tarjeta de negocio trae:
 
 - `business`: id, slug, nombre.
-- `campaign`: la campaña activa del negocio (visitas requeridas, tipo de
-  recompensa, %, activa) o `null`.
-- `visits`: visitas confirmadas desde la última recompensa usada.
-- `visitsRequired` y `rewardApplicable`: si ya puede usar la recompensa.
+- `campaigns`: una entrada por campaña **activa** del negocio, con su
+  propio progreso: nombre, visitas requeridas, tipo de recompensa, %,
+  `serviceNames` (servicios que cuentan), `visits` (confirmadas de esos
+  servicios desde la última recompensa de esa campaña) y
+  `rewardApplicable`. Sin campañas activas va vacía. Las pausadas no se
+  muestran al cliente.
 - `appointments`: su historial en ese negocio (fecha, estado, anticipo,
   nombre del servicio), más reciente primero.
 
@@ -72,51 +74,76 @@ del negocio solo salen nombre, teléfono y visitas.
 
 ## 5. Campañas de fidelidad
 
-Una campaña activa por negocio. `GET /businesses/:slug/campaign` y `POST
-/businesses/:slug/campaign` (`apps/api/src/routes/loyalty.ts`, solo el
-dueño; el POST responde 201). El cuerpo se valida con
-`saveCampaignSchema` (`packages/shared/src/schemas.ts`):
+Un negocio puede tener **varias campañas a la vez**; cada una se asigna a
+**uno o varios servicios** y todas tienen la **misma prioridad** (no hay
+orden ni campo de prioridad). Se gestionan solo siendo el dueño
+(`apps/api/src/routes/loyalty.ts`):
+
+- `GET /businesses/:slug/campaigns` — lista en orden de creación.
+- `POST /businesses/:slug/campaigns` — crea (201).
+- `PATCH /businesses/:slug/campaigns/:campaignId` — edición parcial (la
+  completa de la tarjeta o la rápida de solo nombre).
+- `DELETE /businesses/:slug/campaigns/:campaignId` — borra la campaña,
+  sus redemptions y sus asignaciones; las citas conservan su
+  `discountAmount` histórico.
+
+El cuerpo se valida con `createCampaignSchema` / `updateCampaignSchema`
+(`packages/shared/src/schemas.ts`):
 
 | Campo | Reglas |
 | --- | --- |
+| `name` | Texto no vacío, máx. 100 caracteres |
 | `visitsRequired` | Entero, 1–20 visitas confirmadas |
 | `rewardPercent` | Entero, 1–90% de descuento sobre el anticipo |
 | `active` | Opcional, `true` por defecto |
+| `serviceIds` | Al menos un servicio, todos del propio negocio (un id ajeno o inexistente da el mismo 400, sin filtrar de quién es) |
 
-En v1 el único tipo de recompensa es `deposit_percent` (% sobre el
-anticipo), así que `rewardType` no se pide en el body: siempre es ese. La
-campaña vive en `LoyaltyCampaign` (`packages/db/schema.prisma`, 1:1 con el
-negocio).
+El único tipo de recompensa es `deposit_percent` (% sobre el anticipo),
+así que `rewardType` no se pide en el body: siempre es ese. Las campañas
+viven en `LoyaltyCampaign` con la asignación en `LoyaltyCampaignService`
+(`packages/db/schema.prisma`). Si se borran todos los servicios de una
+campaña, queda sin asignaciones y no aplica a nada hasta reasignarla.
 
-La sección "Fidelidad" está en `/negocio/[slug]/ajustes`
-(`apps/web/components/loyalty-section.tsx`). La campaña demo sembrada en
-barberia-demo es **10% de descuento en el anticipo tras 3 visitas**
-(`$50 → $45`).
+Fidelidad tiene su propia pestaña en el dashboard:
+`/negocio/[slug]/fidelidad`, con una tarjeta expandible por campaña como
+en Servicios. En Gestionar negocio solo queda el enlace a la pestaña. La
+campaña demo sembrada en barberia-demo es **10% de descuento en el
+anticipo tras 3 visitas** (`$50 → $45`), asignada a su servicio.
 
 ## 6. Cómo se aplica el descuento
 
 La lógica está en `apps/api/src/services/loyalty.ts`:
 
-1. **El progreso es derivado, sin contadores**: visitas = citas
-   `confirmed` del cliente en ese negocio **desde su última recompensa
-   usada** (o todas, si nunca usó una). La cita donde se usó la recompensa
-   se creó antes que la redemption, así que no cuenta para el siguiente
-   ciclo.
-2. `getApplicableReward` devuelve la recompensa solo si hay campaña activa
-   de tipo `deposit_percent`, con % mayor que 0, y el cliente ya llegó a N
-   visitas. El descuento es `Math.round(anticipo * % / 100)` y el monto
-   efectivo siempre debe seguir siendo positivo.
+1. **El progreso es derivado, sin contadores, y es por campaña**:
+   visitas = citas `confirmed` del cliente en los **servicios asignados
+   a esa campaña** desde **su** última recompensa usada (o todas, si
+   nunca usó una). Una visita puede contar para varias campañas si
+   comparten el servicio. La cita donde se usó la recompensa se creó
+   antes que la redemption, así que no cuenta para el siguiente ciclo de
+   esa campaña.
+2. `getApplicableReward` busca candidatas entre las campañas activas
+   asignadas al servicio de la cita, de tipo `deposit_percent`, con %
+   mayor que 0 y meta alcanzada. Como todas tienen la misma prioridad,
+   se aplica **una sola: la de mayor descuento efectivo**; en empate, la
+   que pide menos visitas, luego la más antigua. El descuento es
+   `Math.round(anticipo * % / 100)`; si redondea a $0 o el monto efectivo
+   no sería positivo, no se aplica ni se quema nada. **Sin anticipo no
+   hay recompensa que aplicar ni quemar.**
 3. `POST /payments` aplica el descuento al QR (ver
    [`flujo-reserva.md`](flujo-reserva.md) §4): la respuesta trae `reward`
-   y la cita guarda `discountAmount`. **El canje NO se registra aquí**,
-   para no quemar la recompensa de un cliente que nunca paga.
+   (con `campaignId` y `campaignName`) y la cita guarda `discountAmount`
+   + `loyaltyCampaignId`. **El canje NO se registra aquí**, para no quemar
+   la recompensa de un cliente que nunca paga.
 4. Al confirmar (webhook, ver
    [`pagos-pey-codi.md`](pagos-pey-codi.md) §4),
    `recordRedemptionForConfirmedAppointment` registra la
-   `LoyaltyRedemption` y el progreso se reinicia. Es idempotente: si el
-   webhook llega dos veces, la segunda no duplica nada (`appointmentId`
-   único + chequeo previo). El descuento lo absorbe el negocio, salvo que
-   Apartados mismo haga una promoción.
+   `LoyaltyRedemption` contra la campaña guardada en la cita y el
+   progreso **de esa campaña** se reinicia; las demás conservan el suyo.
+   Es idempotente: si el webhook llega dos veces, la segunda no duplica
+   nada (`appointmentId` único + chequeo previo). Citas viejas con
+   descuento pero sin campaña guardada solo se atribuyen si el negocio
+   tiene exactamente una campaña. El descuento lo absorbe el negocio,
+   salvo que Apartados mismo haga una promoción.
 
 Ejemplo de la demo: 3 visitas confirmadas → el QR del anticipo sale a
 $45 en vez de $50; al pagar, se registra la redemption y el contador
