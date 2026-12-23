@@ -1,4 +1,4 @@
-// Selector de servicio en Generar cita:
+// Selector de servicio en Apartar:
 // - GET /availability?serviceId= ofrece los huecos de ese servicio,
 //   con su duración y su estado de anticipo/deshabilitado.
 // - Sin serviceId, el comportamiento de siempre: primer servicio

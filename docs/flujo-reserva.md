@@ -77,7 +77,7 @@ cliente) más la lista `services` con el estado de cada uno;
 
 `GET /availability?slug=barberia-demo&date=2026-12-12`
 (`apps/api/src/routes/availability.ts`). Con `&serviceId=<id>` los
-huecos son los de ese servicio (selector de Generar cita y de la
+huecos son los de ese servicio (selector de Apartar y de la
 página pública de reserva, que con más de un servicio deja elegir al
 cliente y acepta `?servicio=<id>` en su URL para preseleccionar uno;
 un id inexistente o de otro negocio responde 404); sin el parámetro

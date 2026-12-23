@@ -221,7 +221,7 @@
   background: var(--apt-surface);
 }
 
-/* Botón de generar cita de un servicio deshabilitado: se ve, pero no
+/* Botón de Apartar de un servicio deshabilitado: se ve, pero no
    se puede tocar; el motivo va en el title/aria-label. */
 .serviceBookBtnDisabled {
   opacity: 0.45;

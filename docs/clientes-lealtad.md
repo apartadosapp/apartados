@@ -106,7 +106,7 @@ campaña, queda sin asignaciones y no aplica a nada hasta reasignarla.
 
 Fidelidad tiene su propia pestaña en el dashboard:
 `/negocio/[slug]/fidelidad`, con una tarjeta expandible por campaña como
-en Servicios. En Gestionar negocio solo queda el enlace a la pestaña. La
+en Servicios. En Negocio solo queda el enlace a la pestaña. La
 campaña demo sembrada en barberia-demo es **10% de descuento en el
 anticipo tras 3 visitas** (`$50 → $45`), asignada a su servicio.
 

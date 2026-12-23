@@ -12,7 +12,7 @@
 // podía pasarlo y saltarse la agenda privada; ahora lo decide la sesión
 // y el param se ignora.
 // Con &serviceId= se ofrecen los huecos de ese servicio (selector de
-// Generar cita); sin el parámetro se ofrece el primer servicio
+// Apartar); sin el parámetro se ofrece el primer servicio
 // habilitado, como siempre en la página pública.
 import type { FastifyInstance } from "fastify";
 import { getFreeBusy, GoogleAuthExpiredError, overlaps } from "@apartados/google-calendar";
