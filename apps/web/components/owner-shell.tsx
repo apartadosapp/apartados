@@ -223,8 +223,8 @@ export default function OwnerShell({ children }: { children: ReactNode }) {
 
   // Negocios del dueño para el selector de la sidebar. Sin negocio
   // seleccionado todavía (p. ej. entrar directo a Ajustes), la
-  // navegación apunta al primer negocio para que Generar cita /
-  // Gestionar negocio sigan a mano.
+  // navegación apunta al primer negocio para que Apartar /
+  // Negocio sigan a mano.
   useEffect(() => {
     fetch(`${API}/auth/me`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
@@ -273,7 +273,7 @@ export default function OwnerShell({ children }: { children: ReactNode }) {
       ? [
           {
             href: `/negocio/${slug}/cita`,
-            label: "Generar cita",
+            label: "Apartar",
             icon: ICONS.cita,
             active: pathname === `/negocio/${slug}/cita`,
           },
@@ -291,7 +291,7 @@ export default function OwnerShell({ children }: { children: ReactNode }) {
           },
           {
             href: `/negocio/${slug}/ajustes`,
-            label: "Gestionar negocio",
+            label: "Negocio",
             icon: ICONS.negocio,
             active: pathname === `/negocio/${slug}/ajustes`,
           },

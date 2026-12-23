@@ -1,4 +1,4 @@
-// Enlace a la pestaña Fidelidad desde Gestionar negocio. Las campañas
+// Enlace a la pestaña Fidelidad desde Negocio. Las campañas
 // se gestionan en /negocio/[slug]/fidelidad (varias a la vez, cada una
 // asignada a uno o varios servicios); aquí solo queda el acceso para
 // quien llegue buscando la sección donde estaba antes.

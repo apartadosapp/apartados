@@ -74,8 +74,8 @@ function GeneralSettingsContent() {
               {me.businesses.length === 0 && <p>Aún no tienes negocios.</p>}
               {me.businesses.map((b) => (
                 <p key={b.id} className={styles.kv}>
-                  {b.name} — <Link href={`/negocio/${b.slug}/ajustes`}>gestionar negocio</Link> ·{" "}
-                  <Link href={`/negocio/${b.slug}/cita`}>generar cita</Link>
+                  {b.name} — <Link href={`/negocio/${b.slug}/ajustes`}>Negocio</Link> ·{" "}
+                  <Link href={`/negocio/${b.slug}/cita`}>Apartar</Link>
                 </p>
               ))}
               <div className={styles.btnRow}>

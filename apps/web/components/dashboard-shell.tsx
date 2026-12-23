@@ -1,6 +1,6 @@
 // Shell persistente del dashboard: monta OwnerShell (sidebar) una
 // sola vez desde el layout raíz para que navegar entre Resumen,
-// Generar cita, Servicios, Fidelidad, Gestionar negocio y Ajustes
+// Apartar, Servicios, Fidelidad, Negocio y Ajustes
 // solo cambie el contenido y la sidebar no se desmonte ni pierda su
 // estado (colapso, negocio seleccionado). Las secciones viven en
 // segmentos distintos (/dashboard y /negocio/[slug]/…), así que un

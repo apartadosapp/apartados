@@ -1,4 +1,4 @@
-// Gestionar negocio (issue #49): agenda pública/privada, calendario,
+// Negocio (issue #49): agenda pública/privada, calendario,
 // datos, horario de servicio, cuenta de pagos, enlace a Fidelidad y
 // eliminar. Las campañas se gestionan en /negocio/[slug]/fidelidad.
 // La cita manual vive en /negocio/[slug]/cita (ManualBooking).
@@ -263,7 +263,7 @@ function BusinessSettingsContent() {
       <div className={styles.app}>
         <div className={styles.appTitleRow}>
           <p className={styles.appEyebrow}>{business?.name ?? slug}</p>
-          <h1 className={styles.appTitle}>Gestionar negocio</h1>
+          <h1 className={styles.appTitle}>Negocio</h1>
         </div>
         {loadError && <p className={styles.error}>{loadError}</p>}
         {calendarStatus === "connected" && (

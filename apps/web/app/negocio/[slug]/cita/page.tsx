@@ -1,4 +1,4 @@
-// Generar cita (issue #49): página propia para la cita manual del dueño.
+// Apartar (issue #49): página propia para la cita manual del dueño.
 // El formulario vive en components/manual-booking.tsx. Con
 // ?servicio=<id> ese servicio viene preseleccionado (botón de generar
 // cita de las tarjetas de Servicios). Auth Fase 2: sin sesión, a
@@ -55,7 +55,7 @@ function ManualBookingPageContent() {
       <div className={styles.app}>
         <div className={styles.appTitleRow}>
           <p className={styles.appEyebrow}>{business?.name ?? slug}</p>
-          <h1 className={styles.appTitle}>Generar cita</h1>
+          <h1 className={styles.appTitle}>Apartar</h1>
         </div>
         {loadError && <p className={styles.error}>{loadError}</p>}
         {business && (
