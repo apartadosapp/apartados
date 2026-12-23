@@ -47,9 +47,14 @@ todavía no tiene dueño asignado: entra con Google y vuelve a intentar.
 
 ## 3. Citas manuales por WhatsApp
 
-En `/negocio/[slug]`, sección "Apartar cita": elige la fecha y el hueco,
-pon el nombre y el teléfono del cliente, y aparta. La hora queda
-**apartada 60 minutos** (la reserva del cliente desde la web dura 10).
+En la sección "Generar cita" del dashboard: elige el servicio, la
+fecha y el hueco, pon el nombre y el teléfono del cliente, y aparta.
+Los huecos se calculan con la duración del servicio elegido; un
+servicio deshabilitado (anticipo sin forma de cobrarlo) sale marcado
+en el selector y no se puede elegir. También puedes llegar con el
+servicio ya elegido desde el botón de generar cita de su tarjeta en
+la sección "Servicios". La hora queda **apartada 60 minutos** (la
+reserva del cliente desde la web dura 10).
 
 Al apartar, la página te da el link `/confirmar/[id]`: mándaselo al
 cliente por WhatsApp. Ahí el cliente ve su cita y toca pagar para que se
@@ -101,6 +106,18 @@ cuenta. No hay un plazo oficial de validación: la página dice
 
 ## 6. Editar y eliminar
 
+- **Servicios**: en la sección "Servicios" del dashboard, cada servicio
+  es una tarjeta. Tócala para editar nombre, descripción, duración y
+  anticipo, con Guardar y Cancelar abajo. La descripción se muestra en
+  tu página pública de reserva. El botón de tres puntos de cada tarjeta
+  trae la edición rápida (solo nombre y descripción) y Borrar; borrar un
+  servicio también borra sus citas. Con "Agregar servicio" creas uno
+  nuevo. El botón de calendario de cada tarjeta lleva a "Generar cita"
+  con ese servicio ya seleccionado; si el servicio está deshabilitado,
+  ese botón también va deshabilitado. Un anticipo de $0 significa sin anticipo: el cliente confirma
+  su cita con un botón y no paga nada por adelantado. Si un servicio
+  sale como **Deshabilitado**, tiene anticipo pero tu cuenta de pagos
+  aún no puede cobrarlo y nadie puede reservarlo (ver §1).
 - **Editar el nombre** del negocio: en `/negocio/[slug]`, sección "Datos
   del negocio". El slug no se puede cambiar: rompería tus links.
 - **Horario de servicio**: en la misma página, sección "Horario de
@@ -134,9 +151,13 @@ anticipo se lleva el cliente (de 1 a 20 visitas, de 1 a 90%).
 
 ## 8. Qué ve el cliente
 
-- **`/b/[slug]`**: tu página de reserva. Elige el servicio, el hueco, pone
-  nombre y teléfono, confirma y paga el QR de CoDi. Tienes 10 minutos
-  para pagar; si no paga, la hora se libera sola.
+- **`/b/[slug]`**: tu página de reserva. Si tienes más de un servicio,
+  el cliente elige cuál quiere (los deshabilitados salen marcados como
+  no disponibles); también puedes compartir el link con
+  `?servicio=<id>` para que ese servicio venga preseleccionado. Luego
+  elige el hueco, pone nombre y teléfono, confirma y paga el QR de
+  CoDi. Tienes 10 minutos para pagar; si no paga, la hora se libera
+  sola.
 - **`/confirmar/[id]`**: el link que le mandas por WhatsApp. Ahí paga,
   guarda la cita en su cuenta si quiere, y ve la confirmación.
 - **`/cliente`**: su tarjeta de lealtad (entra con Google): visitas,

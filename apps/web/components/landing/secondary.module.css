@@ -127,7 +127,179 @@
   justify-content: center;
 }
 
+
+/* ---------- Página de Servicios: tarjeta expandible por servicio --- */
+
+/* La cabecera retraída es un botón de ancho completo (overview);
+   el menú de tres puntos vive fuera de ese botón para no disparar
+   la expansión al tocarlo. */
+.serviceHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.serviceOverview {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.serviceName {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.35;
+  color: var(--apt-text-main);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.serviceDescription {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--apt-text-body);
+}
+
+.serviceMeta {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--apt-text-body);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.serviceChevron {
+  flex: 0 0 auto;
+  color: var(--apt-text-body);
+  font-size: 18px;
+  line-height: 1.4;
+  transition: transform 0.15s ease;
+}
+
+.serviceChevronOpen {
+  transform: rotate(180deg);
+}
+
+/* Menú de opciones (tres puntos) de cada tarjeta. */
+.serviceMenuWrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.serviceMenuBtn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--apt-text-main);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.serviceMenuBtn:hover {
+  border-color: var(--apt-border);
+  background: var(--apt-surface);
+}
+
+/* Botón de generar cita de un servicio deshabilitado: se ve, pero no
+   se puede tocar; el motivo va en el title/aria-label. */
+.serviceBookBtnDisabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.serviceBookBtnDisabled:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+.serviceMenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 200px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--apt-border);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(64, 46, 44, 0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+.serviceMenuItem {
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--apt-text-main);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.serviceMenuItem:hover {
+  background: var(--apt-surface);
+}
+
+.serviceMenuItemDanger {
+  color: #9b2226;
+}
+
+/* Formulario dentro de la tarjeta expandida (edición completa,
+   edición rápida y servicio nuevo comparten campos). */
+.serviceForm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-top: 1px solid var(--apt-border);
+  padding-top: 16px;
+}
+
+textarea.input {
+  resize: vertical;
+  min-height: 72px;
+}
+
+/* Confirmación de borrado dentro de la tarjeta. */
+.serviceDeleteConfirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-top: 1px solid var(--apt-border);
+  padding-top: 16px;
+}
+
 @media (max-width: 768px) {
+  /* Cabecera de tarjeta de servicio en ancho chico: el overview se
+     queda con el espacio flexible y los botones no se aprietan. */
+  .serviceHeader {
+    gap: 2px;
+  }
+
   .legal {
     padding: 56px 24px;
   }
@@ -321,6 +493,90 @@
 
 select.input {
   appearance: auto;
+}
+
+/* Selector de servicio de la página pública de reserva: opciones tipo
+   radio en tarjetas, solo cuando el negocio tiene más de un servicio.
+   El deshabilitado sale marcado y no se puede elegir. */
+.serviceFieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.serviceLegend {
+  padding: 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--apt-text-main);
+}
+
+.serviceOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.serviceOption {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px;
+  border: 1px solid var(--apt-border);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.serviceOption:focus-within {
+  outline: 2px solid var(--apt-accent);
+  outline-offset: 1px;
+}
+
+.serviceOption input {
+  margin-top: 4px;
+  flex: 0 0 auto;
+  accent-color: var(--apt-accent);
+}
+
+.serviceOptionSelected {
+  border-color: var(--apt-accent);
+  background: #fdf3ea;
+}
+
+.serviceOptionDisabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.serviceOptionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.serviceOptionName {
+  font-weight: 600;
+  color: var(--apt-text-main);
+  overflow-wrap: anywhere;
+}
+
+.serviceOptionMeta {
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--apt-text-body);
+}
+
+.serviceOptionBadge {
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 600;
+  color: #8a3d16;
 }
 
 /* Teléfono con código de país (issue #45): selector + número en una

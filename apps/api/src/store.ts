@@ -70,8 +70,10 @@ export interface ServiceRecord {
   id: string;
   businessId: string;
   name: string;
+  // Descripción corta para el cliente; vacía = no se muestra.
+  description: string;
   durationMin: number;
-  depositAmount: number; // MXN
+  depositAmount: number; // MXN; 0 = sin anticipo
 }
 
 export interface AppointmentRecord {
@@ -169,12 +171,19 @@ export interface AppointmentStore {
   listBusinessesByOwner(ownerId: string): Promise<BusinessRecord[]>;
   getService(id: string): Promise<ServiceRecord | undefined>;
   listServices(businessId: string): Promise<ServiceRecord[]>;
-  // Editar el anticipo de un servicio (quitarlo habilita un servicio
-  // deshabilitado por no poder cobrarlo, services/deposit.ts).
+  // Editar un servicio (edición completa o parcial: la rápida manda
+  // solo nombre y descripción, y quitar el anticipo habilita un
+  // servicio deshabilitado por no poder cobrarlo, services/deposit.ts).
   updateService(
     id: string,
-    patch: Partial<Pick<ServiceRecord, "depositAmount">>,
+    patch: Partial<
+      Pick<ServiceRecord, "name" | "description" | "durationMin" | "depositAmount">
+    >,
   ): Promise<ServiceRecord | undefined>;
+  // Borra el servicio y sus citas (con sus pagos y redenciones). Los
+  // eventos de Google de esas citas los borra antes el endpoint
+  // DELETE (best effort), igual que al borrar el negocio.
+  deleteService(id: string): Promise<void>;
   createAppointment(a: Omit<AppointmentRecord, "id" | "createdAt" | "numRef"> & { id?: string; numRef?: string }): Promise<AppointmentRecord>;
   getAppointment(id: string): Promise<AppointmentRecord | undefined>;
   getAppointmentByNumRef(numRef: string): Promise<AppointmentRecord | undefined>;
@@ -250,6 +259,7 @@ export function createMemoryStore(): AppointmentStore {
     id: "svc-corte-barba",
     businessId: business.id,
     name: "Corte + barba",
+    description: "",
     durationMin: 60,
     depositAmount: Number(process.env.DEMO_DEPOSIT_MXN ?? 50),
   };
@@ -417,6 +427,21 @@ export function createMemoryStore(): AppointmentStore {
       const updated = { ...existing, ...patch };
       services.set(id, updated);
       return updated;
+    },
+    deleteService: async (id) => {
+      // Hijos primero: las citas del servicio y las redenciones de
+      // esas citas. En memoria los datos del pago viven en la cita.
+      const deletedAppointmentIds = new Set<string>();
+      for (const a of [...appointments.values()]) {
+        if (a.serviceId === id) {
+          appointments.delete(a.id);
+          deletedAppointmentIds.add(a.id);
+        }
+      }
+      for (const r of [...redemptions.values()]) {
+        if (deletedAppointmentIds.has(r.appointmentId)) redemptions.delete(r.id);
+      }
+      services.delete(id);
     },
     createAppointment: async (a) => {
       const rec: AppointmentRecord = {

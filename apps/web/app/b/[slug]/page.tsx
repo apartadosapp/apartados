@@ -1,8 +1,11 @@
 // Página pública de reserva: servicio -> hora -> pago, o confirmación
-// con el botón del cliente si el servicio no tiene anticipo. Un
-// servicio con anticipo que el negocio no puede cobrar está
-// deshabilitado: la página se lo dice al cliente y no le deja
-// reservarlo (la API lo dice en /availability como serviceDisabled).
+// con el botón del cliente si el servicio no tiene anticipo. Con más
+// de un servicio, el cliente elige en el selector (o llega con
+// ?servicio=<id> preseleccionado, link compartible por servicio); con
+// uno solo no hay selector. Un servicio con anticipo que el negocio
+// no puede cobrar está deshabilitado: sale marcado «No disponible por
+// ahora», no se puede elegir y la página no le deja reservarlo (la API
+// lo dice en /availability como serviceDisabled).
 // La web NUNCA toca Pey ni Google directo: solo llama a apps/api.
 // Si la agenda es privada, no muestra disponibilidad ni formulario:
 // solo el negocio puede apartar huecos (desde /negocio/[slug]) y mandar
@@ -13,8 +16,8 @@
 // conocido, no se inventa un QR: se muestra el error y se reintenta.
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import QrCodeImage from "../../../components/qr-code";
 import PageShell from "../../../components/landing/PageShell";
 import PhoneField from "../../../components/phone-field";
@@ -33,8 +36,11 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 interface Service {
   id: string;
   name: string;
+  description?: string;
   durationMin: number;
   depositAmount: number;
+  disabled?: boolean;
+  disabledReason?: string | null;
 }
 interface Business {
   id: string;
@@ -50,13 +56,21 @@ interface Appointment {
   expiresAt: string;
 }
 
-export default function BookingPage() {
+function BookingPageContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const slug = params.slug as string;
+  const initialServiceId = searchParams.get("servicio");
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [business, setBusiness] = useState<Business | null>(null);
   const [service, setService] = useState<Service | null>(null);
+  const [services, setServices] = useState<Service[]>([]);
+  // Servicio pedido a /availability. null = el que elija la API (el
+  // primer habilitado). Arranca con el ?servicio= de la URL si vino.
+  const [requestedServiceId, setRequestedServiceId] = useState<string | null>(
+    initialServiceId,
+  );
   const [slots, setSlots] = useState<string[]>([]);
   const [google, setGoogle] = useState("");
   // Modo de anticipo del servicio: con cuenta de pagos activa se paga
@@ -66,9 +80,6 @@ export default function BookingPage() {
   const [requiresDeposit, setRequiresDeposit] = useState(true);
   const [serviceDisabled, setServiceDisabled] = useState(false);
   const [disabledReason, setDisabledReason] = useState<string | null>(null);
-  const [disabledServices, setDisabledServices] = useState<
-    Array<{ id: string; name: string }>
-  >([]);
   const [name, setName] = useState("");
   // Teléfono con código de país (issue #45): +52 por defecto, el
   // número nacional a 10 dígitos; se guarda en formato internacional.
@@ -129,27 +140,67 @@ export default function BookingPage() {
       .catch(() => setError("No se pudo contactar a la API (¿corre en :3001?)"));
   }, [slug]);
 
+  // La selección vive también en la URL (?servicio=<id>) para que el
+  // link compartido conserve el servicio. Replace sin recargar: el
+  // estado local ya manda.
+  function replaceServiceParam(serviceId: string | null) {
+    const url = new URL(window.location.href);
+    if (serviceId) url.searchParams.set("servicio", serviceId);
+    else url.searchParams.delete("servicio");
+    window.history.replaceState(null, "", url);
+  }
+
   useEffect(() => {
     if (!business || business.agendaVisibility === "private") return;
-    fetch(`${API}/availability?slug=${slug}&date=${date}`)
-      .then((r) => r.json())
-      .then((d) => {
-        setService(d.service ?? null);
-        setSlots(d.slots ?? []);
-        setGoogle(d.google ?? "");
-        setRequiresDeposit(d.requiresDeposit ?? true);
-        setServiceDisabled(d.serviceDisabled ?? false);
-        setDisabledReason(d.disabledReason ?? null);
-        setDisabledServices(
-          (d.services ?? []).filter(
-            (s: { id: string; disabled?: boolean }) =>
-              s.disabled && s.id !== d.service?.id,
-          ),
-        );
-        if (d.error) setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
+    let cancelled = false;
+    const serviceParam = requestedServiceId
+      ? `&serviceId=${encodeURIComponent(requestedServiceId)}`
+      : "";
+    fetch(`${API}/availability?slug=${slug}&date=${date}${serviceParam}`)
+      .then(async (r) => ({
+        status: r.status,
+        data: await r.json().catch(() => null),
+      }))
+      .then(({ status, data: d }) => {
+        if (cancelled) return;
+        // ?servicio= inválido o de otro negocio: la API responde 404.
+        // Se cae al comportamiento por defecto (primer habilitado) sin
+        // mostrar el error crudo, y el parámetro sale de la URL.
+        if (status === 404 && requestedServiceId) {
+          replaceServiceParam(null);
+          setRequestedServiceId(null);
+          return;
+        }
+        setService(d?.service ?? null);
+        setServices(d?.services ?? (d?.service ? [d.service] : []));
+        setSlots(d?.slots ?? []);
+        setGoogle(d?.google ?? "");
+        setRequiresDeposit(d?.requiresDeposit ?? true);
+        setServiceDisabled(d?.serviceDisabled ?? false);
+        setDisabledReason(d?.disabledReason ?? null);
+        if (d?.error)
+          setError(apiErrorMessage(d, "No se pudo cargar la disponibilidad."));
+        else setError("");
       })
-      .catch(() => setError("No se pudo contactar a la API (¿corre en :3001?)"));
-  }, [date, slug, business]);
+      .catch(() => {
+        if (!cancelled)
+          setError("No se pudo contactar a la API (¿corre en :3001?)");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [date, slug, business, requestedServiceId]);
+
+  function handleServiceChange(serviceId: string) {
+    // Los huecos dependen de la duración del servicio: la hora elegida
+    // ya no vale y los huecos viejos no se ofrecen mientras recargan.
+    // Fecha, nombre y teléfono se conservan.
+    setSelectedSlot(null);
+    setSlots([]);
+    setError("");
+    replaceServiceParam(serviceId);
+    setRequestedServiceId(serviceId);
+  }
 
   useEffect(() => {
     if (!appointment || appointment.status !== "hold") return;
@@ -301,6 +352,9 @@ export default function BookingPage() {
               {google === "not-configured" && " · (Google Calendar aún no conectado: huecos sin filtrar)"}
             </p>
           )}
+          {service?.description && (
+            <p className={styles.appSubtitle}>{service.description}</p>
+          )}
         </div>
         {serviceDisabled ? (
           <div className={styles.card}>
@@ -312,67 +366,122 @@ export default function BookingPage() {
           </div>
         ) : (
         <div className={styles.card}>
-          {disabledServices.length > 0 && (
-            <p className={styles.notice}>
-              {disabledServices.map((s) => s.name).join(", ")} no está
-              disponible por ahora.
-            </p>
+          {services.length > 1 && (
+            <fieldset className={styles.serviceFieldset}>
+              <legend className={styles.serviceLegend}>Servicio</legend>
+              <div className={styles.serviceOptions}>
+                {services.map((s) => {
+                  const selected =
+                    (requestedServiceId ?? service?.id) === s.id;
+                  return (
+                    <label
+                      key={s.id}
+                      className={`${styles.serviceOption}${
+                        selected ? ` ${styles.serviceOptionSelected}` : ""
+                      }${s.disabled ? ` ${styles.serviceOptionDisabled}` : ""}`}
+                    >
+                      <input
+                        type="radio"
+                        name="servicio"
+                        value={s.id}
+                        checked={selected}
+                        disabled={s.disabled}
+                        onChange={() => handleServiceChange(s.id)}
+                      />
+                      <span className={styles.serviceOptionText}>
+                        <span className={styles.serviceOptionName}>
+                          {s.name}
+                        </span>
+                        <span className={styles.serviceOptionMeta}>
+                          {s.durationMin} min ·{" "}
+                          {s.depositAmount > 0
+                            ? `$${s.depositAmount} MXN de anticipo`
+                            : "Sin anticipo"}
+                        </span>
+                        {s.disabled && (
+                          <span className={styles.serviceOptionBadge}>
+                            No disponible por ahora
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
           )}
-          <label className={styles.field}>
-            Fecha
-            <input
-              className={styles.input}
-              type="date"
-              value={date}
-              onChange={(e) => {
-                setDate(e.target.value);
-                // Los huecos cambian con la fecha: la hora elegida ya no vale.
-                setSelectedSlot(null);
-              }}
-            />
-          </label>
-          <div className={styles.fieldRow}>
-            <label className={styles.field}>
-              Tu nombre
-              <input
-                className={styles.input}
-                placeholder="Tu nombre"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <PhoneField
-              code={phoneCode}
-              national={phone}
-              onChange={(code, national) => {
-                setPhoneCode(code);
-                setPhone(national);
-              }}
-            />
-          </div>
-          {error && <p className={styles.error}>{error}</p>}
-          <div className={styles.slotGrid}>
-            {slots.map((s) => (
-              <button
-                key={s}
-                className={`${styles.slotBtn}${selectedSlot === s ? ` ${styles.slotBtnSelected}` : ""}`}
-                onClick={() => setSelectedSlot(s)}
-                disabled={qrLoading}
-                aria-pressed={selectedSlot === s}
-              >
-                {s.slice(11, 16)}
-              </button>
-            ))}
-          </div>
-          <div className={styles.confirmRow}>
-            <button
-              className={styles.btn}
-              onClick={() => selectedSlot && reserve(selectedSlot)}
-              disabled={!selectedSlot || qrLoading}
-            >
-              {qrLoading ? "Confirmando…" : "Confirmar cita"}
-            </button>
-          </div>
+          {serviceDisabled ? (
+            <>
+              <h2 className={styles.cardTitle}>
+                Este servicio no está disponible
+              </h2>
+              <p>
+                {disabledReason ??
+                  "Este servicio no está disponible por ahora. Contacta al negocio para apartar tu cita."}
+              </p>
+              {services.some((s) => !s.disabled) && (
+                <p>Elige otro servicio para apartar tu cita.</p>
+              )}
+            </>
+          ) : (
+            <>
+              <label className={styles.field}>
+                Fecha
+                <input
+                  className={styles.input}
+                  type="date"
+                  value={date}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    // Los huecos cambian con la fecha: la hora elegida ya no vale.
+                    setSelectedSlot(null);
+                  }}
+                />
+              </label>
+              <div className={styles.fieldRow}>
+                <label className={styles.field}>
+                  Tu nombre
+                  <input
+                    className={styles.input}
+                    placeholder="Tu nombre"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+                <PhoneField
+                  code={phoneCode}
+                  national={phone}
+                  onChange={(code, national) => {
+                    setPhoneCode(code);
+                    setPhone(national);
+                  }}
+                />
+              </div>
+              {error && <p className={styles.error}>{error}</p>}
+              <div className={styles.slotGrid}>
+                {slots.map((s) => (
+                  <button
+                    key={s}
+                    className={`${styles.slotBtn}${selectedSlot === s ? ` ${styles.slotBtnSelected}` : ""}`}
+                    onClick={() => setSelectedSlot(s)}
+                    disabled={qrLoading}
+                    aria-pressed={selectedSlot === s}
+                  >
+                    {s.slice(11, 16)}
+                  </button>
+                ))}
+              </div>
+              <div className={styles.confirmRow}>
+                <button
+                  className={styles.btn}
+                  onClick={() => selectedSlot && reserve(selectedSlot)}
+                  disabled={!selectedSlot || qrLoading}
+                >
+                  {qrLoading ? "Confirmando…" : "Confirmar cita"}
+                </button>
+              </div>
+            </>
+          )}
         </div>
         )}
         {appointment && (
@@ -436,5 +545,13 @@ export default function BookingPage() {
         )}
       </div>
     </PageShell>
+  );
+}
+
+export default function BookingPage() {
+  return (
+    <Suspense>
+      <BookingPageContent />
+    </Suspense>
   );
 }

@@ -76,13 +76,17 @@ cliente) más la lista `services` con el estado de cada uno;
 ## 2. Paso 1 — Disponibilidad
 
 `GET /availability?slug=barberia-demo&date=2026-12-12`
-(`apps/api/src/routes/availability.ts`).
+(`apps/api/src/routes/availability.ts`). Con `&serviceId=<id>` los
+huecos son los de ese servicio (selector de Generar cita y de la
+página pública de reserva, que con más de un servicio deja elegir al
+cliente y acepta `?servicio=<id>` en su URL para preseleccionar uno;
+un id inexistente o de otro negocio responde 404); sin el parámetro
+se ofrece el primer servicio habilitado.
 
 - Los huecos son los **periodos del horario de servicio** del negocio
   (issue #47): inicios cada `slotMinutes` desde la apertura
   (`openMinutes`) cuyo tramo apartado cabe antes del cierre
-  (`closeMinutes`), para el primer servicio del negocio (la demo tiene
-  un solo servicio). Una cita aparta los periodos que cubre su
+  (`closeMinutes`), para el servicio elegido. Una cita aparta los periodos que cubre su
   duración: 40 min con periodos de 30 aparta dos periodos, y los
   traslapes se revisan contra ese tramo completo, no solo contra la
   duración real. Sin configurar, el horario es el histórico: periodos
