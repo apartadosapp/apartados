@@ -200,7 +200,7 @@ function DashboardContent() {
               ) : active.paymentAccountStatus === "error" ? (
                 <>
                   <span className={`${styles.chip} ${styles.chipWarn}`}>No se pudo validar</span> —{" "}
-                  <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>revisar en ajustes del negocio</Link>
+                  <Link href={`/negocio/${active.slug}/ajustes#cuenta-pagos`}>revisar en Negocio</Link>
                 </>
               ) : (
                 <>
@@ -214,10 +214,10 @@ function DashboardContent() {
                 className={`${styles.btnLink} ${styles.btnLinkAccent}`}
                 href={`/negocio/${active.slug}/cita`}
               >
-                Generar cita
+                Apartar
               </Link>
               <Link className={styles.btnLink} href={`/negocio/${active.slug}/ajustes`}>
-                Gestionar negocio
+                Negocio
               </Link>
               {active.agendaVisibility === "public" && (
                 <Link className={styles.btnLink} href={`/b/${active.slug}`}>

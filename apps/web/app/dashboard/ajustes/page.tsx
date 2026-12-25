@@ -7,6 +7,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "../../../components/landing/secondary.module.css";
+import InstallApp from "../../../components/install-app";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
@@ -74,8 +75,8 @@ function GeneralSettingsContent() {
               {me.businesses.length === 0 && <p>Aún no tienes negocios.</p>}
               {me.businesses.map((b) => (
                 <p key={b.id} className={styles.kv}>
-                  {b.name} — <Link href={`/negocio/${b.slug}/ajustes`}>gestionar negocio</Link> ·{" "}
-                  <Link href={`/negocio/${b.slug}/cita`}>generar cita</Link>
+                  {b.name} — <Link href={`/negocio/${b.slug}/ajustes`}>Negocio</Link> ·{" "}
+                  <Link href={`/negocio/${b.slug}/cita`}>Apartar</Link>
                 </p>
               ))}
               <div className={styles.btnRow}>
@@ -84,6 +85,7 @@ function GeneralSettingsContent() {
                 </Link>
               </div>
             </section>
+            <InstallApp />
           </>
         )}
       </div>

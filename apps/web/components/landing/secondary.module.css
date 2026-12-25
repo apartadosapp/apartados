@@ -221,7 +221,7 @@
   background: var(--apt-surface);
 }
 
-/* Botón de generar cita de un servicio deshabilitado: se ve, pero no
+/* Botón de Apartar de un servicio deshabilitado: se ve, pero no
    se puede tocar; el motivo va en el title/aria-label. */
 .serviceBookBtnDisabled {
   opacity: 0.45;
@@ -345,6 +345,21 @@ textarea.input {
   line-height: 1.3;
   color: var(--apt-text-main);
   margin: 0;
+}
+
+/* Nombre del negocio sobre el título de cada sección del dashboard.
+   Sans del sistema (la misma del layout global) para que se lea bien
+   en pequeño, en el color de acento. */
+.appEyebrow {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--apt-accent);
+  overflow-wrap: anywhere;
 }
 
 .appSubtitle {
@@ -947,4 +962,58 @@ select.input {
   .btnRow .btn {
     flex: 1 1 100%;
   }
+}
+
+/* ---------- Página de Fidelidad: servicios asignados a la campaña --- */
+
+.campaignServices {
+  border: 1px solid var(--apt-border);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.campaignServicesLegend {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--apt-text-main);
+  padding: 0 6px;
+}
+
+.campaignServiceOption {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--apt-text-main);
+  cursor: pointer;
+}
+
+.campaignServiceOption input {
+  margin-top: 4px;
+  accent-color: var(--apt-accent);
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+
+/* Progreso de cada campaña en la tarjeta del cliente (/cliente). */
+.campaignProgress {
+  border-top: 1px solid var(--apt-border);
+  padding-top: 12px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.campaignProgress:first-of-type {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
 }

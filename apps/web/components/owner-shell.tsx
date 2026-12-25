@@ -103,6 +103,15 @@ const ICONS = {
       }
     />
   ),
+  fidelidad: (
+    <Icon
+      d={
+        <>
+          <path d="M12 20.5 4.8 13.3a4.6 4.6 0 0 1 0-6.5 4.7 4.7 0 0 1 6.6 0l.6.6.6-.6a4.7 4.7 0 0 1 6.6 0 4.6 4.6 0 0 1 0 6.5Z" />
+        </>
+      }
+    />
+  ),
   negocio: (
     <Icon
       d={
@@ -214,8 +223,8 @@ export default function OwnerShell({ children }: { children: ReactNode }) {
 
   // Negocios del dueño para el selector de la sidebar. Sin negocio
   // seleccionado todavía (p. ej. entrar directo a Ajustes), la
-  // navegación apunta al primer negocio para que Generar cita /
-  // Gestionar negocio sigan a mano.
+  // navegación apunta al primer negocio para que Apartar /
+  // Negocio sigan a mano.
   useEffect(() => {
     fetch(`${API}/auth/me`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
@@ -264,7 +273,7 @@ export default function OwnerShell({ children }: { children: ReactNode }) {
       ? [
           {
             href: `/negocio/${slug}/cita`,
-            label: "Generar cita",
+            label: "Apartar",
             icon: ICONS.cita,
             active: pathname === `/negocio/${slug}/cita`,
           },
@@ -275,8 +284,14 @@ export default function OwnerShell({ children }: { children: ReactNode }) {
             active: pathname === `/negocio/${slug}/servicios`,
           },
           {
+            href: `/negocio/${slug}/fidelidad`,
+            label: "Fidelidad",
+            icon: ICONS.fidelidad,
+            active: pathname === `/negocio/${slug}/fidelidad`,
+          },
+          {
             href: `/negocio/${slug}/ajustes`,
-            label: "Gestionar negocio",
+            label: "Negocio",
             icon: ICONS.negocio,
             active: pathname === `/negocio/${slug}/ajustes`,
           },
@@ -361,10 +376,13 @@ export default function OwnerShell({ children }: { children: ReactNode }) {
                       : pathname.endsWith("/servicios") &&
                           pathname.startsWith("/negocio/")
                         ? `/negocio/${next}/servicios`
-                        : pathname.endsWith("/ajustes") &&
+                        : pathname.endsWith("/fidelidad") &&
                             pathname.startsWith("/negocio/")
-                          ? `/negocio/${next}/ajustes`
-                          : `/dashboard?slug=${next}`;
+                          ? `/negocio/${next}/fidelidad`
+                          : pathname.endsWith("/ajustes") &&
+                              pathname.startsWith("/negocio/")
+                            ? `/negocio/${next}/ajustes`
+                            : `/dashboard?slug=${next}`;
                     setSelectedSlug(next);
                     setDrawerOpen(false);
                     router.push(section);

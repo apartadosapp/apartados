@@ -2,8 +2,8 @@
 // Retraída muestra el overview (nombre, descripción, duración,
 // anticipo y badge si está deshabilitado por no poder cobrar el
 // anticipo); al tocarla se expande con el formulario completo y
-// Guardar/Cancelar abajo. Junto al chevron, el botón de generar cita
-// lleva a Generar cita con ese servicio preseleccionado
+// Guardar/Cancelar abajo. Junto al chevron, el botón de Apartar
+// lleva a Apartar con ese servicio preseleccionado
 // (?servicio=<id>); si el servicio está deshabilitado, el botón va
 // deshabilitado. El menú de tres puntos trae la edición rápida (solo
 // nombre y descripción) y Borrar. Sin sesión, a /login.
@@ -52,7 +52,7 @@ const EMPTY_DRAFT: ServiceDraft = {
   depositAmount: "0",
 };
 
-// Icono de generar cita (calendario con +), mismo trazo que el de la
+// Icono de Apartar (calendario con +), mismo trazo que el de la
 // sidebar (owner-shell.tsx).
 function BookIcon() {
   return (
@@ -359,7 +359,10 @@ function ServiciosContent() {
 
   return (
     <div className={styles.app}>
-      <h1 className={styles.appTitle}>Servicios — {businessName || slug}</h1>
+      <div className={styles.appTitleRow}>
+        <p className={styles.appEyebrow}>{businessName || slug}</p>
+        <h1 className={styles.appTitle}>Servicios</h1>
+      </div>
       <p className={styles.appSubtitle}>
         Toca un servicio para gestionarlo. La descripción se muestra en tu
         página pública de reserva.
@@ -452,8 +455,8 @@ function ServiciosContent() {
                   type="button"
                   className={`${styles.serviceMenuBtn} ${styles.serviceBookBtnDisabled}`}
                   disabled
-                  aria-label={`No se puede generar cita con el servicio ${service.name}: ${service.disabledReason ?? "está deshabilitado"}`}
-                  title={`No se puede generar cita: ${service.disabledReason ?? "el servicio está deshabilitado"}`}
+                  aria-label={`No se puede apartar cita con el servicio ${service.name}: ${service.disabledReason ?? "está deshabilitado"}`}
+                  title={`No se puede apartar cita: ${service.disabledReason ?? "el servicio está deshabilitado"}`}
                 >
                   <BookIcon />
                 </button>
@@ -461,8 +464,8 @@ function ServiciosContent() {
                 <Link
                   href={`/negocio/${slug}/cita?servicio=${encodeURIComponent(service.id)}`}
                   className={styles.serviceMenuBtn}
-                  aria-label={`Generar cita con el servicio ${service.name}`}
-                  title="Generar cita con este servicio"
+                  aria-label={`Apartar cita de ${service.name}`}
+                  title="Apartar cita con este servicio"
                 >
                   <BookIcon />
                 </Link>

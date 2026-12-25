@@ -1,5 +1,6 @@
-// Gestionar negocio (issue #49): agenda pública/privada, calendario,
-// datos, horario de servicio, cuenta de pagos, Fidelidad y eliminar.
+// Negocio (issue #49): agenda pública/privada, calendario,
+// datos, horario de servicio, cuenta de pagos, enlace a Fidelidad y
+// eliminar. Las campañas se gestionan en /negocio/[slug]/fidelidad.
 // La cita manual vive en /negocio/[slug]/cita (ManualBooking).
 // La web NUNCA toca Pey ni Google directo: solo llama a apps/api.
 // Auth Fase 2: con sesión (redirect a /login en 401, mensaje de negocio
@@ -260,7 +261,10 @@ function BusinessSettingsContent() {
   return (
     <>
       <div className={styles.app}>
-        <h1 className={styles.appTitle}>Gestionar negocio — {business?.name ?? slug}</h1>
+        <div className={styles.appTitleRow}>
+          <p className={styles.appEyebrow}>{business?.name ?? slug}</p>
+          <h1 className={styles.appTitle}>Negocio</h1>
+        </div>
         {loadError && <p className={styles.error}>{loadError}</p>}
         {calendarStatus === "connected" && (
           <p className={`${styles.notice} ${styles.noticeOk}`}>Calendario conectado ✓</p>

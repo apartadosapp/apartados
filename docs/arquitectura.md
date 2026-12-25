@@ -74,13 +74,14 @@ Aplicación Next.js (App Router). Rutas:
 | `/b/[slug]` | Reserva pública de un negocio (elige hueco, confirma, paga el QR) |
 | `/confirmar/[appointmentId]` | Confirmación de una cita (link que se comparte por WhatsApp); ahí se reclama la cita a una cuenta |
 | `/dashboard` | Resumen del dueño, con sidebar y selector rápido de negocios (issue #49) |
-| `/negocio/[slug]/cita` | Generar cita manual para un cliente |
+| `/negocio/[slug]/cita` | Apartar: cita manual para un cliente |
 | `/negocio/[slug]/servicios` | Servicios del negocio: tarjeta expandible por servicio (crear, editar, edición rápida, borrar) |
-| `/negocio/[slug]/ajustes` | Gestionar negocio: datos, visibilidad público/privado, horario, cuenta de pagos, Fidelidad |
+| `/negocio/[slug]/fidelidad` | Fidelidad del negocio: tarjeta expandible por campaña, asignada a uno o varios servicios |
+| `/negocio/[slug]/ajustes` | Negocio: datos, visibilidad público/privado, horario, cuenta de pagos, enlace a Fidelidad |
 | `/dashboard/ajustes` | Ajustes: cuenta y gestión de negocios |
 | `/negocio/[slug]` | Ruta vieja: redirige a `/cita` (o a `/ajustes` al volver de Google Calendar) |
 | `/onboarding` | Alta de negocio en 3 pasos (+ paso opcional de cuenta de pagos) |
-| `/cliente` | Tarjeta de lealtad del cliente: visitas, progreso, recompensas, historial |
+| `/cliente` | Tarjeta de fidelidad del cliente: progreso por campaña activa, recompensas, historial |
 | `/login` | Entrar con Google |
 | `/privacidad`, `/terminos` | Aviso de privacidad y términos |
 
@@ -119,7 +120,7 @@ Punto de entrada: `apps/api/src/index.ts`.
 | `businesses.ts` | `GET /businesses/:slug`, `POST /businesses`, `PATCH /businesses/:slug`, `DELETE /businesses/:slug`, y servicios del dueño: `GET`/`POST /businesses/:slug/services`, `PATCH`/`DELETE /businesses/:slug/services/:serviceId` |
 | `bank-accounts.ts` | `POST /businesses/:slug/bank-account`, `GET /businesses/:slug/bank-account` |
 | `payments.ts` | `POST /payments` |
-| `loyalty.ts` | `GET /businesses/:slug/campaign`, `POST /businesses/:slug/campaign` |
+| `loyalty.ts` | Campañas de fidelidad del dueño: `GET`/`POST /businesses/:slug/campaigns`, `PATCH`/`DELETE /businesses/:slug/campaigns/:campaignId` |
 | `cliente.ts` | `GET /cliente/citas` |
 | `google.ts` | `GET /google/auth`, `GET /google/callback` (conectar el calendario) |
 | `webhooks/pey.ts` | `POST /webhooks/pey` |
@@ -134,7 +135,7 @@ cron) y un `setInterval` cada 60 s que hace lo mismo dentro del proceso.
 | `hold.ts` | Crea el hold: re-consulta disponibilidad, crea el evento en espera en Google, guarda la cita |
 | `confirm.ts` | Confirma una cita pagada: actualiza la cita, confirma el evento de Google, registra la recompensa de lealtad |
 | `release-expired.ts` | Libera holds vencidos: borra el evento de Google y pasa la cita a `released` |
-| `loyalty.ts` | Calcula la recompensa aplicable y registra el canje al confirmar |
+| `loyalty.ts` | Progreso por campaña, recompensa aplicable (mayor descuento, misma prioridad) y registro del canje al confirmar |
 | `google-auth.ts` | Resuelve el contexto de Google de un negocio (tokens descifrados) |
 | `session.ts` | Sesiones opacas (ver §6, auth) |
 | `oauth-state.ts` | Estado firmado (HMAC) para los flujos de OAuth |
@@ -217,11 +218,11 @@ migraciones).
 | `Session` | Sesiones opacas: hash SHA-256 + expiración |
 | `Business` | Negocio: `slug`, nombre, `agendaVisibility` (`public\|private`), `ownerId` |
 | `Service` | Servicio de un negocio: nombre, `durationMin`, `depositAmount` |
-| `Appointment` | Cita: `status` (`hold\|confirmed\|released\|cancelled`), `startAt`/`endAt`, `numRef` (único, máx. 7 dígitos), `googleEventId`, `peyQrId`, `customerName`/`customerPhone`, `customerUserId` (null = sin cuenta), `discountAmount`, `expiresAt` |
+| `Appointment` | Cita: `status` (`hold\|confirmed\|released\|cancelled`), `startAt`/`endAt`, `numRef` (único, máx. 7 dígitos), `googleEventId`, `peyQrId`, `customerName`/`customerPhone`, `customerUserId` (null = sin cuenta), `discountAmount`, `loyaltyCampaignId`, `expiresAt` |
 | `Payment` | Pago: `status` (`pending\|paid`), `amount`, `numRef` (= `Appointment.numRef`), `transactionId`, `codiQrId`, `datePaid` |
 | `GoogleAccount` | Tokens de Google del negocio (access token + refresh token cifrado) y `calendarId` |
 | `PeyBankAccount` | Cuenta de pagos del negocio: solo `peyBankAccountId`, alias, estado, titular, últimos 4 de la CLABE. **La CLABE completa nunca se guarda** |
-| `LoyaltyCampaign` | Una campaña activa por negocio: visitas requeridas, tipo de recompensa, % |
+| `LoyaltyCampaign` | Campaña de fidelidad: varias por negocio, nombre, visitas requeridas, tipo de recompensa, %, asignada a servicios vía `LoyaltyCampaignService` |
 | `LoyaltyRedemption` | Canje de recompensa al confirmar una cita con descuento |
 
 El seed (en `store-prisma.ts` y `store.ts`) crea el negocio demo

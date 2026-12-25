@@ -178,15 +178,45 @@ export const updateProfileSchema = z
     message: "Nada que actualizar",
   });
 
-// Lealtad v1 — POST /businesses/:slug/campaign: una campaña activa por
-// negocio. En v1 el único tipo es deposit_percent (% sobre el anticipo),
-// así que el rewardType no se pide: siempre es ese. rewardPercent 1–90:
-// el monto efectivo debe seguir siendo positivo.
-export const saveCampaignSchema = z.object({
+// Fidelidad — campañas por servicio: un negocio puede tener varias a
+// la vez y cada una se asigna a uno o varios servicios (serviceIds,
+// validados contra los servicios del negocio en la ruta). El único
+// tipo es deposit_percent (% sobre el anticipo), así que el rewardType
+// no se pide: siempre es ese. rewardPercent 1–90: el monto efectivo
+// debe seguir siendo positivo.
+const campaignServiceIdsSchema = z
+  .array(z.string().min(1))
+  .min(1, "Asigna la campaña a al menos un servicio")
+  // Sin duplicados: la asignación es un conjunto.
+  .transform((ids) => [...new Set(ids)]);
+
+export const createCampaignSchema = z.object({
+  name: z.string().trim().min(1, "El nombre no puede estar vacío").max(100),
   visitsRequired: z.number().int().min(1).max(20),
   rewardPercent: z.number().int().min(1).max(90),
   active: z.boolean().optional().default(true),
+  serviceIds: campaignServiceIdsSchema,
 });
+
+// PATCH /businesses/:slug/campaigns/:campaignId — edición parcial: la
+// completa de la tarjeta manda todo; la rápida, solo el nombre.
+export const updateCampaignSchema = z
+  .object({
+    name: z.string().trim().min(1, "El nombre no puede estar vacío").max(100).optional(),
+    visitsRequired: z.number().int().min(1).max(20).optional(),
+    rewardPercent: z.number().int().min(1).max(90).optional(),
+    active: z.boolean().optional(),
+    serviceIds: campaignServiceIdsSchema.optional(),
+  })
+  .refine(
+    (d) =>
+      d.name !== undefined ||
+      d.visitsRequired !== undefined ||
+      d.rewardPercent !== undefined ||
+      d.active !== undefined ||
+      d.serviceIds !== undefined,
+    { message: "Nada que actualizar" },
+  );
 
 // CLABE (18 dígitos): el dígito 18 es verificador. Pesos 3-7-1 repetidos
 // sobre los primeros 17 dígitos; cada producto se toma módulo 10 y el

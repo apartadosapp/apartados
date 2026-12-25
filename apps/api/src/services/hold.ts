@@ -175,6 +175,7 @@ export async function createHold(input: {
     customerPhone: input.customerPhone,
     customerUserId: input.customerUserId ?? null,
     discountAmount: null,
+    loyaltyCampaignId: null,
     expiresAt,
   });
 }

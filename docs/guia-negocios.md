@@ -47,12 +47,12 @@ todavía no tiene dueño asignado: entra con Google y vuelve a intentar.
 
 ## 3. Citas manuales por WhatsApp
 
-En la sección "Generar cita" del dashboard: elige el servicio, la
+En la sección "Apartar" del dashboard: elige el servicio, la
 fecha y el hueco, pon el nombre y el teléfono del cliente, y aparta.
 Los huecos se calculan con la duración del servicio elegido; un
 servicio deshabilitado (anticipo sin forma de cobrarlo) sale marcado
 en el selector y no se puede elegir. También puedes llegar con el
-servicio ya elegido desde el botón de generar cita de su tarjeta en
+servicio ya elegido desde el botón de Apartar de su tarjeta en
 la sección "Servicios". La hora queda **apartada 60 minutos** (la
 reserva del cliente desde la web dura 10).
 
@@ -112,7 +112,7 @@ cuenta. No hay un plazo oficial de validación: la página dice
   tu página pública de reserva. El botón de tres puntos de cada tarjeta
   trae la edición rápida (solo nombre y descripción) y Borrar; borrar un
   servicio también borra sus citas. Con "Agregar servicio" creas uno
-  nuevo. El botón de calendario de cada tarjeta lleva a "Generar cita"
+  nuevo. El botón de calendario de cada tarjeta lleva a "Apartar"
   con ese servicio ya seleccionado; si el servicio está deshabilitado,
   ese botón también va deshabilitado. Un anticipo de $0 significa sin anticipo: el cliente confirma
   su cita con un botón y no paga nada por adelantado. Si un servicio
@@ -128,7 +128,7 @@ cuenta. No hay un plazo oficial de validación: la página dice
   configuras nada, tu horario es de 10:00 a 18:00 con citas cada hora.
 - **Eliminar el negocio**: en la zona de peligro de la misma página, en
   dos pasos (botón → "¿Seguro?" → se borra). Borra servicios, citas y
-  pagos, la conexión de Google, la cuenta de pagos y la campaña de
+  pagos, la conexión de Google, la cuenta de pagos y las campañas de
   fidelidad, y borra los eventos de Google de las citas (si Google
   falla, el negocio se borra igual). **No se puede deshacer.** La cuenta
   en Pey queda registrada allá (no hay baja en Pey), pero ya no se puede
@@ -136,18 +136,31 @@ cuenta. No hay un plazo oficial de validación: la página dice
 
 ## 7. Fidelidad: premia a quien vuelve
 
-En `/negocio/[slug]`, sección "Fidelidad". Creas **una campaña activa**:
-cuántas visitas confirmadas hacen falta y qué % de descuento sobre el
-anticipo se lleva el cliente (de 1 a 20 visitas, de 1 a 90%).
+En la pestaña **Fidelidad** de tu negocio (`/negocio/[slug]/fidelidad`).
+Puedes tener **varias campañas a la vez**; cada una lleva nombre, cuántas
+visitas confirmadas hacen falta, qué % de descuento sobre el anticipo se
+lleva el cliente (de 1 a 20 visitas, de 1 a 90%) y **a qué servicios se
+asigna** (uno o varios). Toca una campaña para editarla; el menú de tres
+puntos trae la edición rápida del nombre y Borrar.
 
+- Solo cuentan las visitas confirmadas de los servicios asignados a cada
+  campaña, y el progreso del cliente es **por campaña**: una visita puede
+  contar para varias si comparten el servicio.
 - El descuento se aplica solo en el anticipo, automático al pagar: con
-  10% tras 3 visitas, un anticipo de $50 sale en $45.
+  10% tras 3 visitas, un anticipo de $50 sale en $45. Si al pagar aplican
+  varias campañas, se usa **la de mayor descuento** y solo esa se quema;
+  las demás conservan su progreso. Sin anticipo no se aplica ni se quema
+  ninguna recompensa.
 - **El descuento lo absorbes tú como negocio**, salvo que Apartados mismo
   haga una promoción.
-- Cuando el cliente usa su recompensa, su progreso vuelve a cero y empieza
-  de nuevo.
-- El cliente ve su tarjeta en `/cliente`: visitas, cuánto le falta y su
-  historial. Solo ve los negocios donde ya tiene citas.
+- Cuando el cliente usa una recompensa, el progreso de esa campaña vuelve
+  a cero y empieza de nuevo.
+- Una campaña pausada no se aplica ni se muestra al cliente, pero el
+  progreso acumulado se conserva. Borrar una campaña borra también su
+  historial de recompensas y el progreso acumulado en ella.
+- El cliente ve su tarjeta en `/cliente`: el progreso de cada campaña
+  activa, cuánto le falta y su historial. Solo ve los negocios donde ya
+  tiene citas.
 
 ## 8. Qué ve el cliente
 
@@ -162,3 +175,19 @@ anticipo se lleva el cliente (de 1 a 20 visitas, de 1 a 90%).
   guarda la cita en su cuenta si quiere, y ve la confirmación.
 - **`/cliente`**: su tarjeta de lealtad (entra con Google): visitas,
   progreso, recompensas e historial, con re-reserva en un toque.
+
+## 9. Instalar Apartados en el teléfono
+
+Apartados se puede instalar como app desde el navegador, sin pasar por
+una tienda:
+
+- **Android (Chrome)**: al entrar a Apartados, el navegador sugiere
+  «Instalar app». También está el botón **Instalar app** en **Ajustes**
+  del dashboard.
+- **iPhone (Safari)**: toca **Compartir** y luego **Agregar a pantalla
+  de inicio**.
+
+Ya instalada, abre directo en tu dashboard (si no tienes sesión, te
+pide entrar con Google primero) y se actualiza sola: siempre ves la
+versión más reciente. Necesita conexión a internet para mostrar tu
+agenda; no guarda datos del negocio en el teléfono.
