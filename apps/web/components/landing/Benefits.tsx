@@ -9,7 +9,7 @@ const benefits = [
   },
   {
     accent: "secondary" as const,
-    title: "Con o sin anticipo",
+    title: "Tú decides el anticipo",
     body: "El cliente confirma sin anticipo con un botón, o asegura su cita pagando el anticipo con QR CoDi desde la app de su banco. Tú decides qué servicio lleva anticipo y de cuánto.",
   },
   {

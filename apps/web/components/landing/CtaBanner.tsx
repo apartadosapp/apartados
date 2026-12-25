@@ -9,8 +9,8 @@ export default function CtaBanner() {
         <div className={styles.ctaPanelWrap}>
           <h2 className={styles.ctaTitle}>Que cada hora de tu agenda cuente</h2>
           <p className={styles.ctaSubtitle}>
-            Publica tu página de reserva, aparta con o sin anticipo y deja que
-            tus clientes frecuentes vuelvan solos.
+            Publica tu página de reserva y deja que tus clientes aparten su
+            hora —sin anticipo, o asegurada con uno— y vuelvan solos.
           </p>
           <CtaButton href="/login" variant="light">
             Aparta mi agenda

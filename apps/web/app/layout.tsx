@@ -4,13 +4,13 @@ import DashboardShell from "../components/dashboard-shell";
 import PwaRegister from "../components/pwa-register";
 
 export const metadata: Metadata = {
-  title: 'Apartados – Citas apartadas, con o sin anticipo',
+  title: 'Apartados – El anticipo que confirma la cita',
   description:
-    'Tu página de reserva con servicios, Google Calendar y fidelidad: tus clientes apartan con o sin anticipo por CoDi.',
+    'Página de reserva para tu negocio, con servicios, Google Calendar y fidelidad: tus clientes apartan sin anticipo o aseguran su cita con un anticipo por CoDi.',
   openGraph: {
-    title: 'Apartados – Citas apartadas, con o sin anticipo',
+    title: 'Apartados – El anticipo que confirma la cita',
     description:
-      'Tu página de reserva con servicios, Google Calendar y fidelidad: tus clientes apartan con o sin anticipo por CoDi.',
+      'Página de reserva para tu negocio, con servicios, Google Calendar y fidelidad: tus clientes apartan sin anticipo o aseguran su cita con un anticipo por CoDi.',
     siteName: 'Apartados',
     locale: 'es_MX',
     type: 'website',

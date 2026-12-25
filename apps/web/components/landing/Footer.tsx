@@ -13,7 +13,7 @@ export default function Footer() {
         <div className={styles.footerBrand}>
           <Logo />
           <p className={styles.footerTagline}>
-            Citas apartadas, con o sin anticipo
+            El anticipo que confirma la cita
           </p>
         </div>
         <nav className={styles.footerLinks} aria-label="Enlaces del pie">
