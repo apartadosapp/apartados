@@ -12,7 +12,7 @@ export default function Ticket() {
   return (
     <div className={styles.ticket} aria-label="Ejemplo de cita apartada">
       <p className={styles.ticketName}>Barbería Don Chuy</p>
-      <p className={styles.ticketSub}>Sábado, elige tu hora</p>
+      <p className={styles.ticketSub}>Corte · sábado, elige tu hora</p>
       <div className={styles.slots}>
         {slots.map((slot) => (
           <span
@@ -26,7 +26,7 @@ export default function Ticket() {
       <div className={styles.ticketDivider} />
       <div className={styles.ticketFoot}>
         <p className={styles.ticketNote}>
-          Anticipo recibido.
+          Cita confirmada, sin anticipo.
           <br />
           Tu hora ya es tuya
         </p>

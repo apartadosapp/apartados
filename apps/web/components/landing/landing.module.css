@@ -836,6 +836,34 @@
   white-space: nowrap;
 }
 
+.footerContact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.footerIcon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.ctaContact {
+  font-size: 16px;
+  line-height: 24px;
+  text-align: center;
+  color: var(--apt-surface);
+  margin: 0;
+  align-self: stretch;
+}
+
+.ctaContact a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
 .footerCopy {
   font-size: 14px;
   line-height: 1.5;

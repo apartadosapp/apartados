@@ -8,11 +8,12 @@ export default function Hero() {
     <section className={styles.hero}>
       <div className={styles.heroWrap}>
         <div className={styles.heroCopy}>
-          <h1 className={styles.heroTitle}>El anticipo que confirma la cita</h1>
+          <h1 className={styles.heroTitle}>Citas apartadas, con o sin anticipo</h1>
           <p className={styles.heroSubtitle}>
-            Tus clientes aparten su cita con un pequeño anticipo por CoDi. La
-            hora queda confirmada y bloqueada en tu calendario de Google, y se
-            acabaron los plantones.
+            Tu negocio tiene su propia página de reserva: el cliente elige
+            servicio y hora, confirma sin anticipo o asegura su cita con un
+            anticipo por CoDi, y la hora queda bloqueada en tu Google
+            Calendar.
           </p>
           <CtaButton href="/login">Aparta mi agenda</CtaButton>
         </div>

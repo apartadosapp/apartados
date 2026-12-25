@@ -28,8 +28,8 @@ export default function BusinessPills() {
           ))}
         </div>
         <p className={styles.negociosNote}>
-          Tú decides cuánto es el anticipo de cada servicio. Un corte no se
-          aparta igual que una limpieza dental
+          Tú decides tus servicios, su duración y si llevan anticipo o no.
+          Un corte no se aparta igual que una limpieza dental.
         </p>
       </div>
     </section>
