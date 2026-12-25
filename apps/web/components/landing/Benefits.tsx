@@ -4,29 +4,44 @@ import styles from "./landing.module.css";
 const benefits = [
   {
     accent: "main" as const,
-    title: "Tu hora, bloqueada",
-    body: "Cada cita apartada aparece en tu calendario de Google y nadie más puede tomar ese espacio.",
+    title: "Tu página de reserva",
+    body: "Cada negocio tiene su enlace, apartados.app/b/tu-negocio, con sus servicios, duraciones y anticipos. Si prefieres, tu agenda puede ser privada y mostrar solo tu contacto.",
   },
   {
     accent: "secondary" as const,
-    title: "El anticipo es el negocio",
-    body: "Es tu compensación si el cliente no llega. La cita deja de ser una promesa y se vuelve un compromiso.",
+    title: "Tú decides el anticipo",
+    body: "El cliente confirma sin anticipo con un botón, o asegura su cita pagando el anticipo con QR CoDi desde la app de su banco. Tú decides qué servicio lleva anticipo y de cuánto.",
   },
   {
     accent: "main" as const,
-    title: "Pago por CoDi",
-    body: "El anticipo se cobra con CoDi, el sistema de cobro digital de Banxico. Tu cliente paga desde la app de su banco.",
+    title: "Google Calendar manda",
+    body: "Tu disponibilidad sale de tu calendario de Google y cada cita apartada bloquea su hora ahí. Nadie más puede tomar ese espacio.",
+  },
+  {
+    accent: "secondary" as const,
+    title: "Un dashboard para tu negocio",
+    body: "Resumen, Apartar citas a mano, Servicios, Fidelidad y Negocio en un solo lugar, con horarios configurables y varios negocios en la misma cuenta.",
+  },
+  {
+    accent: "main" as const,
+    title: "Fidelidad que regresa clientes",
+    body: "Crea varias campañas a la vez, cada una para los servicios que quieras: tras cierto número de visitas, el cliente gana un descuento en su anticipo y ve su progreso en su cuenta.",
+  },
+  {
+    accent: "secondary" as const,
+    title: "Cuenta del cliente, app en el teléfono",
+    body: "Tu cliente entra con Google, ve su tarjeta de fidelidad e historial y vuelve a apartar en segundos. Y Apartados se instala como app desde el navegador, en Android y iOS.",
   },
 ];
 
-/** "Un trato claro para los dos": tres ventajas con acento lateral. */
+/** "Todo lo que ya hace Apartados": funciones actuales con acento lateral. */
 export default function Benefits() {
   return (
     <section className={styles.ventajas}>
       <div className={styles.ventajasWrap}>
         <Heading
-          title="Un trato claro para los dos"
-          subtitle="Sin sorpresas ni intermediarios raros. Esto es lo que pasa con tu dinero y con tu agenda."
+          title="Todo lo que ya hace Apartados"
+          subtitle="Sin sorpresas ni intermediarios raros: tu página de reserva, tu agenda y tus clientes frecuentes, en un solo lugar."
         />
         <div className={styles.funciones}>
           {benefits.map((benefit) => (

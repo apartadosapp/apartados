@@ -5,20 +5,20 @@ const steps = [
   {
     number: "1",
     accent: "accent" as const,
-    title: "Elige su hora",
-    body: "Ve tus horarios libres y escoge el que le acomoda. Solo aparecen los espacios que de verdad tienes disponibles.",
+    title: "Elige servicio y hora",
+    body: "En tu página de reserva (apartados.app/b/tu-negocio) ve cada servicio con su duración y su anticipo, y solo los horarios que de verdad tienes libres.",
   },
   {
     number: "2",
     accent: "secondary" as const,
-    title: "Aparta con un anticipo",
-    body: "Paga un monto pequeño por CoDi desde la app de su banco. Ese pago confirma la cita al instante.",
+    title: "Confirma a tu manera",
+    body: "Sin anticipo, confirma su cita con un botón. Con anticipo, paga el QR CoDi desde la app de su banco y la hora se aparta mientras paga.",
   },
   {
     number: "3",
     accent: "accent" as const,
-    title: "Llega con su cita confirmada",
-    body: "La hora ya está bloqueada en tu calendario de Google. Él llega tranquilo y tú sabes que viene.",
+    title: "Queda en tu agenda",
+    body: "La cita se bloquea en tu Google Calendar y aparece en tu dashboard. Él llega tranquilo y tú sabes que viene.",
   },
 ];
 
@@ -29,7 +29,7 @@ export default function Steps() {
       <div className={styles.stepsWrap}>
         <Heading
           title="Así de sencillo es apartar"
-          subtitle="Tres pasos para el cliente, cero mensajes de ida y vuelta para ti."
+          subtitle="Tres pasos para el cliente, cero mensajes de ida y vuelta para ti. Tú decides qué servicios llevan anticipo y cuáles no."
         />
         <div className={styles.cards}>
           {steps.map((step) => (

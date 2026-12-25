@@ -6,7 +6,15 @@ import PwaRegister from "../components/pwa-register";
 export const metadata: Metadata = {
   title: 'Apartados – El anticipo que confirma la cita',
   description:
-    'Citas para tu negocio con anticipo: el anticipo que confirma la cita.',
+    'Página de reserva para tu negocio, con servicios, Google Calendar y fidelidad: tus clientes apartan sin anticipo o aseguran su cita con un anticipo por CoDi.',
+  openGraph: {
+    title: 'Apartados – El anticipo que confirma la cita',
+    description:
+      'Página de reserva para tu negocio, con servicios, Google Calendar y fidelidad: tus clientes apartan sin anticipo o aseguran su cita con un anticipo por CoDi.',
+    siteName: 'Apartados',
+    locale: 'es_MX',
+    type: 'website',
+  },
   // PWA instalable: manifest (app/manifest.ts), icono de iOS y modo
   // app en Safari. El favicon sigue siendo app/icon.svg.
   manifest: '/manifest.webmanifest',
