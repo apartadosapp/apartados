@@ -14,7 +14,7 @@ export default function Privacidad() {
       <div className={styles.legal}>
         <h1 className={styles.legalTitle}>Aviso de Privacidad</h1>
         <p className={styles.legalUpdated}>
-          Última actualización: 28 de noviembre de 2026.
+          Última actualización: 25 de diciembre de 2026.
         </p>
 
         <h2>1. Responsable</h2>
@@ -22,8 +22,8 @@ export default function Privacidad() {
           Apartados es un servicio operado por Axel Gabriel Altamirano Riechers,
           con domicilio en Tuxtla Gutiérrez, Chiapas, México. Para cualquier
           asunto relacionado con este aviso puedes escribir a{" "}
-          <a href="mailto:aaxelaltamirano@gmail.com">
-            aaxelaltamirano@gmail.com
+          <a href="mailto:soporte@apartados.app">
+            soporte@apartados.app
           </a>
           .
         </p>
@@ -123,8 +123,8 @@ export default function Privacidad() {
           rectificar, cancelar u oponerte al tratamiento de tus datos
           personales, así como a revocar tu consentimiento. Para ejercer estos
           derechos escribe a{" "}
-          <a href="mailto:aaxelaltamirano@gmail.com">
-            aaxelaltamirano@gmail.com
+          <a href="mailto:soporte@apartados.app">
+            soporte@apartados.app
           </a>{" "}
           indicando tu nombre, el negocio o la reserva relacionada y el derecho
           que quieres ejercer. Te responderemos en un máximo de 20 días hábiles.

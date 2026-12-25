@@ -14,7 +14,7 @@ export default function Terminos() {
       <div className={styles.legal}>
         <h1 className={styles.legalTitle}>Términos y Condiciones</h1>
         <p className={styles.legalUpdated}>
-          Última actualización: 28 de noviembre de 2026.
+          Última actualización: 25 de diciembre de 2026.
         </p>
 
         <h2>1. El servicio</h2>
@@ -141,8 +141,8 @@ export default function Terminos() {
         <p>
           Estos términos se rigen por las leyes de México. Para cualquier duda
           o reclamación escribe a{" "}
-          <a href="mailto:aaxelaltamirano@gmail.com">
-            aaxelaltamirano@gmail.com
+          <a href="mailto:soporte@apartados.app">
+            soporte@apartados.app
           </a>
           .
         </p>
