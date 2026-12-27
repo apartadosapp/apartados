@@ -60,3 +60,10 @@ Lo que sigue para Apartados, por fases y sin fechas, está en
 ## Hackatón México 2026
 
 Apartados participa en Hackatón México 2026, con integración de Pey / CoDi. Dominio: https://apartados.app/
+## Documentación
+
+- [Guía para negocios y clientes](docs/users/01-primeros-pasos/01-introducción.md)
+- [Documentación técnica](docs/dev/01-arquitectura.md)
+- [Índice completo de documentación](docs/README.md)
+
+Contacto: [soporte@apartados.app](mailto:soporte@apartados.app) · Instagram [@apartados.app](https://www.instagram.com/apartados.app).
